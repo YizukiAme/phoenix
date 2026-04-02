@@ -19,7 +19,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from phoenix.server.sandbox.types import SandboxAdapter, SandboxBackend
+from phoenix.server.sandbox.types import ConfigFieldSpec, SandboxAdapter, SandboxBackend
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +31,7 @@ class AdapterMetadata:
     display_name: str
     supported_languages: list[str] = field(default_factory=list)
     dependency_hints: list[str] = field(default_factory=list)
+    config_field_specs: list[ConfigFieldSpec] = field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
@@ -56,6 +57,29 @@ SANDBOX_ADAPTER_METADATA: dict[str, AdapterMetadata] = {
         dependency_hints=[
             "Install Phoenix with the `e2b` extra.",
             "Provide `PHOENIX_SANDBOX_E2B_API_KEY` or `PHOENIX_SANDBOX_API_KEY`.",
+        ],
+        config_field_specs=[
+            ConfigFieldSpec(
+                key="template",
+                display_name="Template",
+                field_type="string",
+                required=False,
+                description="E2B sandbox template ID. Defaults to 'base'.",
+            ),
+            ConfigFieldSpec(
+                key="cwd",
+                display_name="Working Directory",
+                field_type="string",
+                required=False,
+                description="Working directory for code execution inside the sandbox.",
+            ),
+            ConfigFieldSpec(
+                key="metadata",
+                display_name="Metadata",
+                field_type="string",
+                required=False,
+                description="Metadata string attached to the sandbox at creation time.",
+            ),
         ],
     ),
     "DAYTONA": AdapterMetadata(

@@ -68,7 +68,7 @@ class DaytonaSandboxBackend(SandboxBackend):
             if workspace is None:
                 client = self._get_client()
                 workspace = await client.create()
-            result = await workspace.process.code_run(code)
+            result = await workspace.process.code_run(code, envs=env or {})
             return ExecutionResult(
                 stdout=result.stdout or "",
                 stderr=result.stderr or "",
@@ -86,6 +86,7 @@ class DaytonaAdapter(SandboxAdapter):
     key = "DAYTONA"
     display_name = "Daytona"
     supported_languages = ["PYTHON", "TYPESCRIPT"]
+    config_field_specs = []
 
     def build_backend(self, config: dict[str, Any]) -> SandboxBackend:
         api_key: str = (

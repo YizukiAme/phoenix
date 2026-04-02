@@ -64,6 +64,7 @@ class VercelAdapter(SandboxAdapter):
     key = "VERCEL"
     display_name = "Vercel Sandbox"
     supported_languages = ["TYPESCRIPT"]
+    config_field_specs = []
 
     def build_backend(self, config: dict[str, Any]) -> SandboxBackend:
         api_key: str = (

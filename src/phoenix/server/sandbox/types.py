@@ -12,6 +12,27 @@ from dataclasses import dataclass
 from typing import Any, Literal, Optional
 
 
+class UnsupportedOperation(Exception):
+    """Raised when a sandbox backend does not support a requested operation."""
+
+
+@dataclass
+class ConfigFieldSpec:
+    """
+    Describes a single key in SandboxConfig.config for a given adapter.
+
+    Used to drive UI form rendering and server-side validation. Covers
+    config keys only — not provider-level credentials (D8).
+    """
+
+    key: str
+    display_name: str
+    field_type: Literal["string", "integer", "boolean", "select"]
+    required: bool = False
+    description: str = ""
+    choices: Optional[list[str]] = None
+
+
 @dataclass
 class ExecutionResult:
     """Result returned by a sandbox execution."""
@@ -93,7 +114,28 @@ class SandboxAdapter(ABC):
     #: Languages this adapter supports (must match Language.name values in DB).
     supported_languages: list[Literal["PYTHON", "TYPESCRIPT"]]
 
+    #: Specs for config keys accepted by this adapter. Subclasses override at class level.
+    config_field_specs: list["ConfigFieldSpec"] = []
+
     @abstractmethod
     def build_backend(self, config: dict[str, Any]) -> SandboxBackend:
         """Construct and return a SandboxBackend from the provided config."""
         ...
+
+    def validate_config(self, config: dict[str, Any]) -> dict[str, Any]:
+        """
+        Validate config against config_field_specs. Returns the validated config.
+
+        Contract (D9): unknown keys are preserved unchanged.
+        Raises ValueError on constraint violations (D3).
+        """
+        for spec in self.config_field_specs:
+            if spec.required and spec.key not in config:
+                raise ValueError(f"Missing required config field: {spec.key!r}")
+            if spec.key in config and spec.field_type == "select" and spec.choices:
+                value = config[spec.key]
+                if value not in spec.choices:
+                    raise ValueError(
+                        f"Invalid value {value!r} for {spec.key!r}; must be one of {spec.choices}"
+                    )
+        return config

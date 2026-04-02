@@ -27,6 +27,7 @@ from .types import (
     ExecutionResult,
     SandboxAdapter,
     SandboxBackend,
+    UnsupportedOperation,
 )
 
 logger = logging.getLogger(__name__)
@@ -126,6 +127,8 @@ class WASMBackend(BaseNoSessionBackend):
         env: Optional[dict[str, str]] = None,
         timeout: Optional[int] = None,
     ) -> ExecutionResult:
+        if env:
+            raise UnsupportedOperation("WASM backend does not support environment variables")
         binary_path = self._resolve_binary()
         loop = asyncio.get_event_loop()
         return await loop.run_in_executor(
@@ -144,7 +147,7 @@ class WASMAdapter(SandboxAdapter):
     key = "WASM"
     display_name = "WebAssembly (local)"
     supported_languages = ["PYTHON"]
+    config_field_specs = []
 
     def build_backend(self, config: dict[str, Any]) -> SandboxBackend:
-        timeout = int(config.get("timeout", _DEFAULT_TIMEOUT_SECONDS))
-        return WASMBackend(timeout=timeout)
+        return WASMBackend()

@@ -64,6 +64,7 @@ class DenoAdapter(SandboxAdapter):
     key = "DENO"
     display_name = "Deno (local)"
     supported_languages = ["TYPESCRIPT"]
+    config_field_specs = []
 
     def build_backend(self, config: dict[str, Any]) -> SandboxBackend:
         api_key: str = (

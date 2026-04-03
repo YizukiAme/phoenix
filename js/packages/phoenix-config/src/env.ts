@@ -66,6 +66,14 @@ export const ENV_PHOENIX_LOG_LEVEL = "PHOENIX_LOG_LEVEL";
 export const ENV_PHOENIX_PROJECT = "PHOENIX_PROJECT";
 
 /**
+ * Environment variable name for the active Phoenix CLI auth profile.
+ * When set, the CLI uses this named profile for authentication instead of the default.
+ * @example
+ * process.env[ENV_PHOENIX_PROFILE] = "production";
+ */
+export const ENV_PHOENIX_PROFILE = "PHOENIX_PROFILE";
+
+/**
  * Retrieves an integer value from an environment variable.
  *
  * @param envKey - The name of the environment variable to read
@@ -165,6 +173,7 @@ export function getEnvironmentConfig() {
     ),
     [ENV_PHOENIX_API_KEY]: getStrFromEnvironment(ENV_PHOENIX_API_KEY),
     [ENV_PHOENIX_LOG_LEVEL]: getStrFromEnvironment(ENV_PHOENIX_LOG_LEVEL),
+    [ENV_PHOENIX_PROFILE]: getStrFromEnvironment(ENV_PHOENIX_PROFILE),
   };
 }
 

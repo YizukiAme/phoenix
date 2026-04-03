@@ -4,13 +4,26 @@ import { Command } from "commander";
 import { createPhoenixClient } from "../client";
 import { type PhoenixConfig, resolveConfig } from "../config";
 import { ExitCode } from "../exitCodes";
-import { writeError, writeOutput } from "../io";
+import { writeError, writeOutput, writeProgress } from "../io";
+import {
+  type ProfilesFile,
+  ProfilesFileError,
+  loadProfiles,
+  saveProfiles,
+  validateProfileName,
+} from "../profiles";
+import {
+  type OutputFormat,
+  type ProfileListEntry,
+  formatProfilesOutput,
+} from "./formatProfiles";
 
 type ViewerUser = componentsV1["schemas"]["GetViewerResponseBody"]["data"];
 
 interface AuthStatusOptions {
   endpoint?: string;
   apiKey?: string;
+  profile?: string;
 }
 
 /**
@@ -79,9 +92,14 @@ async function fetchViewer(config: PhoenixConfig): Promise<FetchViewerResult> {
 export function formatAuthStatus(
   endpoint: string,
   result: FetchViewerResult,
-  apiKey?: string
+  apiKey?: string,
+  profileName?: string
 ): string {
   const lines: string[] = [endpoint];
+
+  if (profileName) {
+    lines.push(`  - Profile: ${profileName}`);
+  }
 
   if (result.status === "success") {
     const user = result.user;
@@ -140,6 +158,7 @@ async function authStatusHandler(options: AuthStatusOptions): Promise<void> {
       endpoint: options.endpoint,
       apiKey: options.apiKey,
     },
+    profileName: options.profile,
   });
 
   if (!config.endpoint) {
@@ -149,8 +168,22 @@ async function authStatusHandler(options: AuthStatusOptions): Promise<void> {
     process.exit(ExitCode.INVALID_ARGUMENT);
   }
 
+  // Resolve the active profile name for display purposes.
+  const profilesFile = loadProfiles();
+  const activeProfileName =
+    options.profile ??
+    (profilesFile.activeProfile !== null &&
+    profilesFile.profiles[profilesFile.activeProfile] !== undefined
+      ? profilesFile.activeProfile
+      : undefined);
+
   const result = await fetchViewer(config);
-  const output = formatAuthStatus(config.endpoint, result, config.apiKey);
+  const output = formatAuthStatus(
+    config.endpoint,
+    result,
+    config.apiKey,
+    activeProfileName
+  );
   writeOutput({ message: output });
 
   const code = exitCodeForResult(result);
@@ -169,8 +202,255 @@ function createAuthStatusCommand(): Command {
     .description("Show current Phoenix authentication status")
     .option("--endpoint <url>", "Phoenix API endpoint")
     .option("--api-key <key>", "Phoenix API key for authentication")
+    .option("--profile <name>", "Auth profile to use")
     .action(authStatusHandler);
 
+  return command;
+}
+
+// ---------------------------------------------------------------------------
+// Auth profiles commands
+// ---------------------------------------------------------------------------
+
+/**
+ * Resolve the active profile name from the profiles file for display purposes.
+ * Returns undefined if no profile is active.
+ */
+function resolveActiveProfileName(file: ProfilesFile): string | undefined {
+  if (
+    file.activeProfile !== null &&
+    file.profiles[file.activeProfile] !== undefined
+  ) {
+    return file.activeProfile;
+  }
+  return undefined;
+}
+
+/**
+ * Build a ProfileListEntry array from a ProfilesFile, marking the active profile.
+ */
+function buildProfileListEntries(file: ProfilesFile): ProfileListEntry[] {
+  const activeName = resolveActiveProfileName(file);
+  return Object.entries(file.profiles).map(([name, entry]) => ({
+    name,
+    endpoint: entry.endpoint,
+    apiKey: entry.apiKey,
+    project: entry.project,
+    active: name === activeName,
+  }));
+}
+
+interface ProfilesListOptions {
+  format?: OutputFormat;
+}
+
+async function authProfilesListHandler(
+  options: ProfilesListOptions
+): Promise<void> {
+  const file = loadProfiles();
+  const entries = buildProfileListEntries(file);
+  const output = formatProfilesOutput({
+    profiles: entries,
+    format: options.format,
+  });
+  writeOutput({ message: output });
+}
+
+function createAuthProfilesListCommand(): Command {
+  const command = new Command("list");
+  command
+    .description("List all auth profiles")
+    .option(
+      "--format <format>",
+      'Output format: pretty, json, or raw (default: "pretty")'
+    )
+    .action(authProfilesListHandler);
+  return command;
+}
+
+interface ProfilesCreateOptions {
+  endpoint: string;
+  apiKey?: string;
+  project?: string;
+  setDefault?: boolean;
+}
+
+async function authProfilesCreateHandler(
+  name: string,
+  options: ProfilesCreateOptions
+): Promise<void> {
+  if (!validateProfileName(name)) {
+    writeError({
+      message: `Invalid profile name "${name}". Names must contain only letters, numbers, hyphens, and underscores.`,
+    });
+    process.exit(ExitCode.INVALID_ARGUMENT);
+  }
+
+  if (!options.endpoint) {
+    writeError({
+      message:
+        "Missing required option: --endpoint <url>\n" +
+        "A profile must have an endpoint to connect to.",
+    });
+    process.exit(ExitCode.INVALID_ARGUMENT);
+  }
+
+  let file: ProfilesFile;
+  try {
+    file = loadProfiles({ strict: true });
+  } catch (err) {
+    if (err instanceof ProfilesFileError) {
+      writeError({ message: `Error reading profiles file: ${err.message}` });
+      process.exit(ExitCode.FAILURE);
+    }
+    throw err;
+  }
+
+  if (file.profiles[name] !== undefined) {
+    writeError({
+      message: `Profile "${name}" already exists. Delete it first or choose a different name.`,
+    });
+    process.exit(ExitCode.INVALID_ARGUMENT);
+  }
+
+  const newFile: ProfilesFile = {
+    ...file,
+    profiles: {
+      ...file.profiles,
+      [name]: {
+        endpoint: options.endpoint,
+        ...(options.apiKey ? { apiKey: options.apiKey } : {}),
+        ...(options.project ? { project: options.project } : {}),
+      },
+    },
+    activeProfile: options.setDefault ? name : file.activeProfile,
+  };
+
+  saveProfiles(newFile);
+  writeOutput({
+    message:
+      `Profile "${name}" created.` +
+      (options.setDefault ? ` Now using "${name}" as default.` : ""),
+  });
+}
+
+function createAuthProfilesCreateCommand(): Command {
+  const command = new Command("create");
+  command
+    .description("Create a new auth profile")
+    .argument("<name>", "Profile name (alphanumeric, hyphens, underscores)")
+    .requiredOption("--endpoint <url>", "Phoenix API endpoint")
+    .option("--api-key <key>", "Phoenix API key for authentication")
+    .option("--project <name>", "Default project name")
+    .option("--set-default", "Set this profile as the active default")
+    .action(authProfilesCreateHandler);
+  return command;
+}
+
+interface ProfilesDeleteOptions {
+  // no additional options
+}
+
+async function authProfilesDeleteHandler(
+  name: string,
+  _options: ProfilesDeleteOptions
+): Promise<void> {
+  let file: ProfilesFile;
+  try {
+    file = loadProfiles({ strict: true });
+  } catch (err) {
+    if (err instanceof ProfilesFileError) {
+      writeError({ message: `Error reading profiles file: ${err.message}` });
+      process.exit(ExitCode.FAILURE);
+    }
+    throw err;
+  }
+
+  if (file.profiles[name] === undefined) {
+    writeError({ message: `Profile "${name}" does not exist.` });
+    process.exit(ExitCode.INVALID_ARGUMENT);
+  }
+
+  const updatedProfiles = { ...file.profiles };
+  delete updatedProfiles[name];
+
+  let newActiveProfile = file.activeProfile;
+  if (file.activeProfile === name) {
+    newActiveProfile = null;
+    writeProgress({ message: `Warning: Active profile "${name}" was deleted. No profile is now active.` });
+  }
+
+  saveProfiles({
+    ...file,
+    profiles: updatedProfiles,
+    activeProfile: newActiveProfile,
+  });
+  writeOutput({ message: `Profile "${name}" deleted.` });
+}
+
+function createAuthProfilesDeleteCommand(): Command {
+  const command = new Command("delete");
+  command
+    .description("Delete an auth profile")
+    .argument("<name>", "Profile name to delete")
+    .action(authProfilesDeleteHandler);
+  return command;
+}
+
+/**
+ * Create the auth profiles command with list/create/delete subcommands
+ */
+export function createAuthProfilesCommand(): Command {
+  const command = new Command("profiles");
+  command.description("Manage named auth profiles");
+  command.addCommand(createAuthProfilesListCommand());
+  command.addCommand(createAuthProfilesCreateCommand());
+  command.addCommand(createAuthProfilesDeleteCommand());
+  return command;
+}
+
+// ---------------------------------------------------------------------------
+// Auth switch command
+// ---------------------------------------------------------------------------
+
+async function authSwitchHandler(name: string): Promise<void> {
+  let file: ProfilesFile;
+  try {
+    file = loadProfiles({ strict: true });
+  } catch (err) {
+    if (err instanceof ProfilesFileError) {
+      writeError({ message: `Error reading profiles file: ${err.message}` });
+      process.exit(ExitCode.FAILURE);
+    }
+    throw err;
+  }
+
+  const entry = file.profiles[name];
+  if (entry === undefined) {
+    writeError({
+      message: `Profile "${name}" does not exist. Run \`px auth profiles list\` to see available profiles.`,
+    });
+    process.exit(ExitCode.INVALID_ARGUMENT);
+  }
+
+  saveProfiles({ ...file, activeProfile: name });
+
+  const lines = [`Switched to profile "${name}".`];
+  if (entry.endpoint) {
+    lines.push(`  Endpoint: ${entry.endpoint}`);
+  }
+  writeOutput({ message: lines.join("\n") });
+}
+
+/**
+ * Create the auth switch command
+ */
+export function createAuthSwitchCommand(): Command {
+  const command = new Command("switch");
+  command
+    .description("Switch the active auth profile")
+    .argument("<name>", "Profile name to activate")
+    .action(authSwitchHandler);
   return command;
 }
 
@@ -184,6 +464,8 @@ export function createAuthCommand(): Command {
 
   // Add subcommands
   command.addCommand(createAuthStatusCommand());
+  command.addCommand(createAuthProfilesCommand());
+  command.addCommand(createAuthSwitchCommand());
 
   return command;
 }

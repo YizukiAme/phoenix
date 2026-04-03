@@ -24,9 +24,9 @@ import { type ProfilesFile, saveProfiles } from "../src/profiles";
  * the real ~/.px/profiles.json.
  */
 function writeTempProfiles(tmpDir: string, data: ProfilesFile): void {
-  const phoenixConfigDir = path.join(tmpDir, "phoenix");
-  fs.mkdirSync(phoenixConfigDir, { recursive: true });
-  const profilesPath = path.join(phoenixConfigDir, "profiles.json");
+  const pxConfigDir = path.join(tmpDir, "px");
+  fs.mkdirSync(pxConfigDir, { recursive: true });
+  const profilesPath = path.join(pxConfigDir, "profiles.json");
   saveProfiles(data, { profilesPath });
 }
 

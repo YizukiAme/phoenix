@@ -323,9 +323,9 @@ describe("Auth Commands", () => {
  * that command handlers pick it up without touching ~/.px.
  */
 function writeTempProfiles(tmpDir: string, data: ProfilesFile): void {
-  const phoenixDir = path.join(tmpDir, "phoenix");
-  fs.mkdirSync(phoenixDir, { recursive: true });
-  saveProfiles(data, { profilesPath: path.join(phoenixDir, "profiles.json") });
+  const pxDir = path.join(tmpDir, "px");
+  fs.mkdirSync(pxDir, { recursive: true });
+  saveProfiles(data, { profilesPath: path.join(pxDir, "profiles.json") });
 }
 
 /**
@@ -595,10 +595,10 @@ describe("auth profiles command integration", () => {
   });
 
   it("create exits with error on corrupt profiles file (strict mode)", async () => {
-    const phoenixDir = path.join(tmpDir, "phoenix");
-    fs.mkdirSync(phoenixDir, { recursive: true });
+    const pxDir = path.join(tmpDir, "px");
+    fs.mkdirSync(pxDir, { recursive: true });
     fs.writeFileSync(
-      path.join(phoenixDir, "profiles.json"),
+      path.join(pxDir, "profiles.json"),
       "not-valid-json",
       "utf-8"
     );
@@ -681,10 +681,10 @@ describe("auth profiles command integration", () => {
   });
 
   it("delete exits with error on corrupt profiles file (strict mode)", async () => {
-    const phoenixDir = path.join(tmpDir, "phoenix");
-    fs.mkdirSync(phoenixDir, { recursive: true });
+    const pxDir = path.join(tmpDir, "px");
+    fs.mkdirSync(pxDir, { recursive: true });
     fs.writeFileSync(
-      path.join(phoenixDir, "profiles.json"),
+      path.join(pxDir, "profiles.json"),
       '{"version":99,"activeProfile":null,"profiles":{}}',
       "utf-8"
     );
@@ -776,10 +776,10 @@ describe("auth switch command integration", () => {
   });
 
   it("switch exits with error on corrupt profiles file (strict mode)", async () => {
-    const phoenixDir = path.join(tmpDir, "phoenix");
-    fs.mkdirSync(phoenixDir, { recursive: true });
+    const pxDir = path.join(tmpDir, "px");
+    fs.mkdirSync(pxDir, { recursive: true });
     fs.writeFileSync(
-      path.join(phoenixDir, "profiles.json"),
+      path.join(pxDir, "profiles.json"),
       "not-json",
       "utf-8"
     );

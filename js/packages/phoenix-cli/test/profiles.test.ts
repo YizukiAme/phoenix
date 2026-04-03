@@ -396,7 +396,7 @@ describe("getConfigDir", () => {
   it("uses XDG_CONFIG_HOME when set", () => {
     process.env.XDG_CONFIG_HOME = "/custom/xdg";
     const dir = getConfigDir();
-    expect(dir).toBe("/custom/xdg/phoenix");
+    expect(dir).toBe("/custom/xdg/px");
   });
 });
 
@@ -419,7 +419,7 @@ describe("getProfilesPath", () => {
 
   it("respects XDG_CONFIG_HOME for the profiles path", () => {
     process.env.XDG_CONFIG_HOME = "/custom/xdg";
-    expect(getProfilesPath()).toBe("/custom/xdg/phoenix/profiles.json");
+    expect(getProfilesPath()).toBe("/custom/xdg/px/profiles.json");
   });
 });
 

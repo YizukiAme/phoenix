@@ -397,7 +397,7 @@ describe("auth profiles command integration", () => {
   // --- auth profiles list ---
 
   it("list outputs 'No profiles found' when no profiles exist", async () => {
-    await runAuthCommand(["profiles", "list"], { logSpy, errorSpy, exitSpy });
+    await runAuthCommand(["profile", "list"], { logSpy, errorSpy, exitSpy });
 
     const output = logSpy.mock.calls.map((c) => String(c[0])).join("\n");
     expect(output).toContain("No profiles found");
@@ -413,7 +413,7 @@ describe("auth profiles command integration", () => {
       },
     });
 
-    await runAuthCommand(["profiles", "list"], { logSpy, errorSpy, exitSpy });
+    await runAuthCommand(["profile", "list"], { logSpy, errorSpy, exitSpy });
 
     const output = logSpy.mock.calls.map((c) => String(c[0])).join("\n");
     expect(output).toContain("dev");
@@ -432,22 +432,22 @@ describe("auth profiles command integration", () => {
       },
     });
 
-    await runAuthCommand(["profiles", "list"], { logSpy, errorSpy, exitSpy });
+    await runAuthCommand(["profile", "list"], { logSpy, errorSpy, exitSpy });
 
     const output = logSpy.mock.calls.map((c) => String(c[0])).join("\n");
     expect(output).toContain("*");
   });
 
-  it("list --format json outputs valid JSON with profiles array", async () => {
+  it("list --format json outputs valid JSON with profiles array and masked keys", async () => {
     writeTempProfiles(tmpDir, {
       version: 1,
       activeProfile: "dev",
       profiles: {
-        dev: { endpoint: "http://localhost:6006" },
+        dev: { endpoint: "http://localhost:6006", apiKey: "secret-key" },
       },
     });
 
-    await runAuthCommand(["profiles", "list", "--format", "json"], {
+    await runAuthCommand(["profile", "list", "--format", "json"], {
       logSpy,
       errorSpy,
       exitSpy,
@@ -458,6 +458,27 @@ describe("auth profiles command integration", () => {
     expect(parsed).toHaveProperty("profiles");
     expect(Array.isArray(parsed.profiles)).toBe(true);
     expect(parsed.profiles[0].name).toBe("dev");
+    expect(parsed.profiles[0].apiKey).not.toBe("secret-key");
+    expect(parsed.profiles[0].apiKey).toContain("*");
+  });
+
+  it("list --format json --show-secrets shows plaintext API keys", async () => {
+    writeTempProfiles(tmpDir, {
+      version: 1,
+      activeProfile: null,
+      profiles: {
+        dev: { endpoint: "http://localhost:6006", apiKey: "secret-key" },
+      },
+    });
+
+    await runAuthCommand(
+      ["profile", "list", "--format", "json", "--show-secrets"],
+      { logSpy, errorSpy, exitSpy }
+    );
+
+    const output = logSpy.mock.calls.map((c) => String(c[0])).join("\n");
+    const parsed = JSON.parse(output);
+    expect(parsed.profiles[0].apiKey).toBe("secret-key");
   });
 
   it("list --format raw outputs one JSON object per line", async () => {
@@ -470,7 +491,7 @@ describe("auth profiles command integration", () => {
       },
     });
 
-    await runAuthCommand(["profiles", "list", "--format", "raw"], {
+    await runAuthCommand(["profile", "list", "--format", "raw"], {
       logSpy,
       errorSpy,
       exitSpy,
@@ -493,7 +514,7 @@ describe("auth profiles command integration", () => {
       },
     });
 
-    await runAuthCommand(["profiles", "list"], { logSpy, errorSpy, exitSpy });
+    await runAuthCommand(["profile", "list"], { logSpy, errorSpy, exitSpy });
 
     const output = logSpy.mock.calls.map((c) => String(c[0])).join("\n");
     expect(output).not.toContain("super-secret-key");
@@ -504,7 +525,7 @@ describe("auth profiles command integration", () => {
 
   it("create adds a new profile and writes it to disk", async () => {
     await runAuthCommand(
-      ["profiles", "create", "staging", "--endpoint", "https://staging.example.com"],
+      ["profile", "create", "staging", "--endpoint", "https://staging.example.com"],
       { logSpy, errorSpy, exitSpy }
     );
 
@@ -512,7 +533,7 @@ describe("auth profiles command integration", () => {
     expect(output).toContain('Profile "staging" created');
 
     // Verify the file was actually written
-    const profilesPath = path.join(tmpDir, "phoenix", "profiles.json");
+    const profilesPath = path.join(tmpDir, "px", "profiles.json");
     const data: ProfilesFile = JSON.parse(
       fs.readFileSync(profilesPath, "utf-8")
     );
@@ -523,30 +544,30 @@ describe("auth profiles command integration", () => {
   it("create with --set-default sets the profile as active", async () => {
     await runAuthCommand(
       [
-        "profiles",
+        "profile",
         "create",
         "prod",
         "--endpoint",
         "https://prod.example.com",
-        "--set-default",
+        "--set-active",
       ],
       { logSpy, errorSpy, exitSpy }
     );
 
-    const profilesPath = path.join(tmpDir, "phoenix", "profiles.json");
+    const profilesPath = path.join(tmpDir, "px", "profiles.json");
     const data: ProfilesFile = JSON.parse(
       fs.readFileSync(profilesPath, "utf-8")
     );
     expect(data.activeProfile).toBe("prod");
 
     const output = logSpy.mock.calls.map((c) => String(c[0])).join("\n");
-    expect(output).toContain('Now using "prod" as default');
+    expect(output).toContain('Now using "prod" as active');
   });
 
   it("create with --api-key stores the key in the profile", async () => {
     await runAuthCommand(
       [
-        "profiles",
+        "profile",
         "create",
         "dev",
         "--endpoint",
@@ -557,17 +578,38 @@ describe("auth profiles command integration", () => {
       { logSpy, errorSpy, exitSpy }
     );
 
-    const profilesPath = path.join(tmpDir, "phoenix", "profiles.json");
+    const profilesPath = path.join(tmpDir, "px", "profiles.json");
     const data: ProfilesFile = JSON.parse(
       fs.readFileSync(profilesPath, "utf-8")
     );
     expect(data.profiles.dev.apiKey).toBe("my-api-key");
   });
 
+  it("create with --project stores the project field", async () => {
+    await runAuthCommand(
+      [
+        "profile",
+        "create",
+        "dev",
+        "--endpoint",
+        "http://localhost:6006",
+        "--project",
+        "my-project",
+      ],
+      { logSpy, errorSpy, exitSpy }
+    );
+
+    const profilesPath = path.join(tmpDir, "px", "profiles.json");
+    const data: ProfilesFile = JSON.parse(
+      fs.readFileSync(profilesPath, "utf-8")
+    );
+    expect(data.profiles.dev.project).toBe("my-project");
+  });
+
   it("create exits with error for invalid profile name", async () => {
     await expect(
       runAuthCommand(
-        ["profiles", "create", "my profile!", "--endpoint", "http://localhost:6006"],
+        ["profile", "create", "my profile!", "--endpoint", "http://localhost:6006"],
         { logSpy, errorSpy, exitSpy }
       )
     ).rejects.toThrow();
@@ -585,7 +627,7 @@ describe("auth profiles command integration", () => {
 
     await expect(
       runAuthCommand(
-        ["profiles", "create", "dev", "--endpoint", "http://other:6006"],
+        ["profile", "create", "dev", "--endpoint", "http://other:6006"],
         { logSpy, errorSpy, exitSpy }
       )
     ).rejects.toThrow();
@@ -605,13 +647,34 @@ describe("auth profiles command integration", () => {
 
     await expect(
       runAuthCommand(
-        ["profiles", "create", "dev", "--endpoint", "http://localhost:6006"],
+        ["profile", "create", "dev", "--endpoint", "http://localhost:6006"],
         { logSpy, errorSpy, exitSpy }
       )
     ).rejects.toThrow();
 
     const errOutput = errorSpy.mock.calls.map((c) => String(c[0])).join("\n");
     expect(errOutput).toContain("Error reading profiles file");
+  });
+
+  it("create --project stores project field in profile", async () => {
+    await runAuthCommand(
+      [
+        "profile",
+        "create",
+        "dev",
+        "--endpoint",
+        "http://localhost:6006",
+        "--project",
+        "my-project",
+      ],
+      { logSpy, errorSpy, exitSpy }
+    );
+
+    const profilesPath = path.join(tmpDir, "px", "profiles.json");
+    const data: ProfilesFile = JSON.parse(
+      fs.readFileSync(profilesPath, "utf-8")
+    );
+    expect(data.profiles.dev.project).toBe("my-project");
   });
 
   // --- auth profiles delete ---
@@ -626,7 +689,7 @@ describe("auth profiles command integration", () => {
       },
     });
 
-    await runAuthCommand(["profiles", "delete", "dev"], {
+    await runAuthCommand(["profile", "delete", "dev"], {
       logSpy,
       errorSpy,
       exitSpy,
@@ -635,7 +698,7 @@ describe("auth profiles command integration", () => {
     const output = logSpy.mock.calls.map((c) => String(c[0])).join("\n");
     expect(output).toContain('"dev" deleted');
 
-    const profilesPath = path.join(tmpDir, "phoenix", "profiles.json");
+    const profilesPath = path.join(tmpDir, "px", "profiles.json");
     const data: ProfilesFile = JSON.parse(
       fs.readFileSync(profilesPath, "utf-8")
     );
@@ -650,13 +713,13 @@ describe("auth profiles command integration", () => {
       profiles: { dev: { endpoint: "http://localhost:6006" } },
     });
 
-    await runAuthCommand(["profiles", "delete", "dev"], {
+    await runAuthCommand(["profile", "delete", "dev"], {
       logSpy,
       errorSpy,
       exitSpy,
     });
 
-    const profilesPath = path.join(tmpDir, "phoenix", "profiles.json");
+    const profilesPath = path.join(tmpDir, "px", "profiles.json");
     const data: ProfilesFile = JSON.parse(
       fs.readFileSync(profilesPath, "utf-8")
     );
@@ -669,7 +732,7 @@ describe("auth profiles command integration", () => {
 
   it("delete exits with error when profile does not exist", async () => {
     await expect(
-      runAuthCommand(["profiles", "delete", "nonexistent"], {
+      runAuthCommand(["profile", "delete", "nonexistent"], {
         logSpy,
         errorSpy,
         exitSpy,
@@ -690,7 +753,7 @@ describe("auth profiles command integration", () => {
     );
 
     await expect(
-      runAuthCommand(["profiles", "delete", "dev"], {
+      runAuthCommand(["profile", "delete", "dev"], {
         logSpy,
         errorSpy,
         exitSpy,
@@ -753,7 +816,7 @@ describe("auth switch command integration", () => {
     expect(output).toContain('Switched to profile "prod"');
     expect(output).toContain("https://prod.example.com");
 
-    const profilesPath = path.join(tmpDir, "phoenix", "profiles.json");
+    const profilesPath = path.join(tmpDir, "px", "profiles.json");
     const data: ProfilesFile = JSON.parse(
       fs.readFileSync(profilesPath, "utf-8")
     );
@@ -803,10 +866,66 @@ describe("auth switch command integration", () => {
 
     await runAuthCommand(["switch", "staging"], { logSpy, errorSpy, exitSpy });
 
-    const profilesPath = path.join(tmpDir, "phoenix", "profiles.json");
+    const profilesPath = path.join(tmpDir, "px", "profiles.json");
     const data: ProfilesFile = JSON.parse(
       fs.readFileSync(profilesPath, "utf-8")
     );
     expect(data.activeProfile).toBe("staging");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Auth status command integration tests
+// ---------------------------------------------------------------------------
+
+describe("auth status command integration", () => {
+  let tmpDir: string;
+  let originalEnv: NodeJS.ProcessEnv;
+  let logSpy: ReturnType<typeof vi.spyOn>;
+  let errorSpy: ReturnType<typeof vi.spyOn>;
+  let exitSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    originalEnv = { ...process.env };
+    delete process.env.PHOENIX_HOST;
+    delete process.env.PHOENIX_API_KEY;
+    delete process.env.PHOENIX_PROFILE;
+
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "phoenix-status-int-"));
+    process.env.XDG_CONFIG_HOME = tmpDir;
+
+    logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    exitSpy = vi
+      .spyOn(process, "exit")
+      .mockImplementation((_code?: number | string) => {
+        throw new Error(`process.exit(${_code})`);
+      });
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    vi.restoreAllMocks();
+  });
+
+  it("--profile nonexistent exits with error containing the profile name", async () => {
+    writeTempProfiles(tmpDir, {
+      version: 1,
+      activeProfile: null,
+      profiles: { dev: { endpoint: "http://localhost:6006" } },
+    });
+    process.env.PHOENIX_HOST = "http://localhost:6006";
+
+    await expect(
+      runAuthCommand(["status", "--profile", "nonexistent"], {
+        logSpy,
+        errorSpy,
+        exitSpy,
+      })
+    ).rejects.toThrow();
+
+    const errOutput = errorSpy.mock.calls.map((c) => String(c[0])).join("\n");
+    expect(errOutput).toContain("nonexistent");
   });
 });

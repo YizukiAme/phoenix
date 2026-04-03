@@ -188,6 +188,20 @@ describe("Configuration", () => {
       expect(config.apiKey).toBe("s-key");
     });
 
+    it("explicit profileName argument overrides PHOENIX_PROFILE env var", () => {
+      writeTempProfiles(tmpDir, {
+        version: 1,
+        activeProfile: null,
+        profiles: {
+          "from-env": { endpoint: "https://from-env.example.com" },
+          "from-arg": { endpoint: "https://from-arg.example.com" },
+        },
+      });
+      process.env.PHOENIX_PROFILE = "from-env";
+      const config = loadConfigFromProfile("from-arg");
+      expect(config.endpoint).toBe("https://from-arg.example.com");
+    });
+
     it("returns empty config when named profile does not exist", () => {
       writeTempProfiles(tmpDir, {
         version: 1,

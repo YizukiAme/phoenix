@@ -20,23 +20,39 @@ export interface FormatProfilesOutputOptions {
    * Output format. Defaults to `"pretty"`.
    */
   format?: OutputFormat;
+  /**
+   * When true, API keys are shown in plaintext. Defaults to false (keys are masked).
+   */
+  showSecrets?: boolean;
 }
 
 export function formatProfilesOutput({
   profiles,
   format,
+  showSecrets,
 }: FormatProfilesOutputOptions): string {
   const selected = format || "pretty";
+  const masked = profiles.map((p) => ({
+    ...p,
+    apiKey: p.apiKey
+      ? showSecrets
+        ? p.apiKey
+        : obscureApiKey(p.apiKey)
+      : undefined,
+  }));
   if (selected === "raw") {
-    return profiles.map((p) => JSON.stringify(p)).join("\n");
+    return masked.map((p) => JSON.stringify(p)).join("\n");
   }
   if (selected === "json") {
-    return JSON.stringify({ profiles }, null, 2);
+    return JSON.stringify({ profiles: masked }, null, 2);
   }
-  return formatProfilesPretty(profiles);
+  return formatProfilesPretty(profiles, showSecrets);
 }
 
-function formatProfilesPretty(profiles: ProfileListEntry[]): string {
+function formatProfilesPretty(
+  profiles: ProfileListEntry[],
+  showSecrets?: boolean
+): string {
   if (profiles.length === 0) {
     return "No profiles found";
   }
@@ -45,7 +61,11 @@ function formatProfilesPretty(profiles: ProfileListEntry[]): string {
     " ": p.active ? "*" : "",
     name: p.name,
     endpoint: p.endpoint ?? "",
-    "api-key": p.apiKey ? obscureApiKey(p.apiKey) : "",
+    "api-key": p.apiKey
+      ? showSecrets
+        ? p.apiKey
+        : obscureApiKey(p.apiKey)
+      : "",
     project: p.project ?? "",
   }));
 

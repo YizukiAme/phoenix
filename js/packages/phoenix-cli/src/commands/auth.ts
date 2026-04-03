@@ -1,4 +1,8 @@
 import type { componentsV1 } from "@arizeai/phoenix-client";
+import {
+  ENV_PHOENIX_PROFILE,
+  getStrFromEnvironment,
+} from "@arizeai/phoenix-config";
 import { Command } from "commander";
 
 import { createPhoenixClient } from "../client";
@@ -153,6 +157,19 @@ function exitCodeForResult(result: FetchViewerResult): ExitCode {
  * Auth status command handler
  */
 async function authStatusHandler(options: AuthStatusOptions): Promise<void> {
+  const profilesFile = loadProfiles();
+
+  // Validate --profile if provided
+  if (
+    options.profile !== undefined &&
+    profilesFile.profiles[options.profile] === undefined
+  ) {
+    writeError({
+      message: `Profile "${options.profile}" does not exist. Run \`px auth profile list\` to see available profiles.`,
+    });
+    process.exit(ExitCode.INVALID_ARGUMENT);
+  }
+
   const config = resolveConfig({
     cliOptions: {
       endpoint: options.endpoint,
@@ -169,13 +186,7 @@ async function authStatusHandler(options: AuthStatusOptions): Promise<void> {
   }
 
   // Resolve the active profile name for display purposes.
-  const profilesFile = loadProfiles();
-  const activeProfileName =
-    options.profile ??
-    (profilesFile.activeProfile !== null &&
-    profilesFile.profiles[profilesFile.activeProfile] !== undefined
-      ? profilesFile.activeProfile
-      : undefined);
+  const activeProfileName = resolveActiveProfileName(profilesFile, options.profile);
 
   const result = await fetchViewer(config);
   const output = formatAuthStatus(
@@ -213,10 +224,24 @@ function createAuthStatusCommand(): Command {
 // ---------------------------------------------------------------------------
 
 /**
- * Resolve the active profile name from the profiles file for display purposes.
- * Returns undefined if no profile is active.
+ * Resolve the active profile name for display purposes.
+ *
+ * Resolution order (highest priority first):
+ *   1. `profileName` argument (from --profile CLI flag)
+ *   2. `PHOENIX_PROFILE` environment variable
+ *   3. `file.activeProfile` if set and found in profiles
+ *
+ * Returns undefined if no profile resolves to an existing entry.
  */
-function resolveActiveProfileName(file: ProfilesFile): string | undefined {
+function resolveActiveProfileName(
+  file: ProfilesFile,
+  profileName?: string
+): string | undefined {
+  const envProfileName = getStrFromEnvironment(ENV_PHOENIX_PROFILE);
+  const resolved = profileName ?? envProfileName;
+  if (resolved !== undefined) {
+    return file.profiles[resolved] !== undefined ? resolved : undefined;
+  }
   if (
     file.activeProfile !== null &&
     file.profiles[file.activeProfile] !== undefined
@@ -242,6 +267,7 @@ function buildProfileListEntries(file: ProfilesFile): ProfileListEntry[] {
 
 interface ProfilesListOptions {
   format?: OutputFormat;
+  showSecrets?: boolean;
 }
 
 async function authProfilesListHandler(
@@ -252,6 +278,7 @@ async function authProfilesListHandler(
   const output = formatProfilesOutput({
     profiles: entries,
     format: options.format,
+    showSecrets: options.showSecrets,
   });
   writeOutput({ message: output });
 }
@@ -264,6 +291,7 @@ function createAuthProfilesListCommand(): Command {
       "--format <format>",
       'Output format: pretty, json, or raw (default: "pretty")'
     )
+    .option("--show-secrets", "Show API keys in plaintext instead of masking")
     .action(authProfilesListHandler);
   return command;
 }
@@ -272,7 +300,7 @@ interface ProfilesCreateOptions {
   endpoint: string;
   apiKey?: string;
   project?: string;
-  setDefault?: boolean;
+  setActive?: boolean;
 }
 
 async function authProfilesCreateHandler(
@@ -323,14 +351,14 @@ async function authProfilesCreateHandler(
         ...(options.project ? { project: options.project } : {}),
       },
     },
-    activeProfile: options.setDefault ? name : file.activeProfile,
+    activeProfile: options.setActive ? name : file.activeProfile,
   };
 
   saveProfiles(newFile);
   writeOutput({
     message:
       `Profile "${name}" created.` +
-      (options.setDefault ? ` Now using "${name}" as default.` : ""),
+      (options.setActive ? ` Now using "${name}" as active.` : ""),
   });
 }
 
@@ -342,7 +370,7 @@ function createAuthProfilesCreateCommand(): Command {
     .requiredOption("--endpoint <url>", "Phoenix API endpoint")
     .option("--api-key <key>", "Phoenix API key for authentication")
     .option("--project <name>", "Default project name")
-    .option("--set-default", "Set this profile as the active default")
+    .option("--set-active", "Set this profile as the active profile")
     .action(authProfilesCreateHandler);
   return command;
 }
@@ -401,7 +429,7 @@ function createAuthProfilesDeleteCommand(): Command {
  * Create the auth profiles command with list/create/delete subcommands
  */
 export function createAuthProfilesCommand(): Command {
-  const command = new Command("profiles");
+  const command = new Command("profile");
   command.description("Manage named auth profiles");
   command.addCommand(createAuthProfilesListCommand());
   command.addCommand(createAuthProfilesCreateCommand());
@@ -428,7 +456,7 @@ async function authSwitchHandler(name: string): Promise<void> {
   const entry = file.profiles[name];
   if (entry === undefined) {
     writeError({
-      message: `Profile "${name}" does not exist. Run \`px auth profiles list\` to see available profiles.`,
+      message: `Profile "${name}" does not exist. Run \`px auth profile list\` to see available profiles.`,
     });
     process.exit(ExitCode.INVALID_ARGUMENT);
   }

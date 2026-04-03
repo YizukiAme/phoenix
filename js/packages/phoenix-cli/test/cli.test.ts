@@ -145,7 +145,7 @@ describe("Phoenix CLI", () => {
     expect(authCommand).toBeDefined();
     const subcommandNames = authCommand?.commands.map((c) => c.name());
     expect(subcommandNames).toContain("status");
-    expect(subcommandNames).toContain("profiles");
+    expect(subcommandNames).toContain("profile");
     expect(subcommandNames).toContain("switch");
   });
 
@@ -155,7 +155,7 @@ describe("Phoenix CLI", () => {
       (command) => command.name() === "auth"
     );
     const profilesCommand = authCommand?.commands.find(
-      (command) => command.name() === "profiles"
+      (command) => command.name() === "profile"
     );
 
     expect(profilesCommand).toBeDefined();

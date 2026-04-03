@@ -172,10 +172,10 @@ export function validateProfileName(name: string): boolean {
 
 /**
  * Look up the active profile entry given a parsed profiles file and an
- * optional env-var profile name override.
+ * optional profile name override.
  *
  * Resolution order:
- *   1. `envProfileName` (from PHOENIX_PROFILE) if provided and found
+ *   1. `overrideName` (from --profile flag or PHOENIX_PROFILE) if provided and found
  *   2. `file.activeProfile` if set and found
  *   3. `undefined` if no active profile resolves to an existing entry
  *
@@ -184,10 +184,10 @@ export function validateProfileName(name: string): boolean {
  */
 export function getActiveProfile(
   file: ProfilesFile,
-  envProfileName?: string
+  overrideName?: string
 ): ProfileEntry | undefined {
-  if (envProfileName !== undefined) {
-    return file.profiles[envProfileName];
+  if (overrideName !== undefined) {
+    return file.profiles[overrideName];
   }
   if (file.activeProfile !== null) {
     return file.profiles[file.activeProfile];
@@ -298,6 +298,6 @@ export function saveProfiles(
   options?: SaveProfilesOptions
 ): void {
   const filePath = options?.profilesPath ?? getProfilesPath();
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, JSON.stringify(data, null, 2) + "\n", "utf-8");
+  fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(filePath, JSON.stringify(data, null, 2) + "\n", { encoding: "utf-8", mode: 0o600 });
 }

@@ -74,6 +74,7 @@ from phoenix.db.types.model_provider import (
 from phoenix.db.types.prompts import (
     PromptResponseFormat,
     PromptTools,
+    PromptVendorTools,
 )
 from phoenix.server.api.exceptions import BadRequest, NotFound
 from phoenix.server.api.helpers.message_helpers import PlaygroundMessage, PlaygroundToolCall
@@ -189,16 +190,6 @@ class PlaygroundStreamingClient(ABC, Generic[ClientT]):
     @abstractmethod
     def supported_invocation_parameters(cls) -> list[InvocationParameter]: ...
 
-    @property
-    def response_attributes_are_auto_accumulating(self) -> bool:
-        """
-        Whether the response attributes are automatically set from the full response.
-        When True, the base class does not accumulate chunks for attributes or set
-        output attributes from chunks (e.g. OpenAI Responses API sets them from
-        the completed response).
-        """
-        return False
-
     async def chat_completion_create(
         self,
         *,
@@ -233,9 +224,9 @@ class PlaygroundStreamingClient(ABC, Generic[ClientT]):
             set_status_on_exception=False,  # we set status manually
         )
         self._attributes = attributes
+        self._raw_output_value: str | None = None
         text_chunks: list[TextChunk] = []
         tool_call_chunks: defaultdict[ToolCallID, list[ToolCallChunk]] = defaultdict(list)
-        auto_accumulating = self.response_attributes_are_auto_accumulating
         try:
             async for chunk in self._chat_completion_create(
                 messages=messages,
@@ -246,17 +237,21 @@ class PlaygroundStreamingClient(ABC, Generic[ClientT]):
                 stream_model_output=stream_model_output,
             ):
                 if isinstance(chunk, TextChunk):
-                    if not auto_accumulating:
-                        text_chunks.append(chunk)
+                    text_chunks.append(chunk)
                     yield chunk
                 elif isinstance(chunk, ToolCallChunk):
-                    if not auto_accumulating:
-                        tool_call_chunks[chunk.id].append(chunk)
+                    tool_call_chunks[chunk.id].append(chunk)
                     yield chunk
 
             span.set_status(Status(StatusCode.OK))
-            if not auto_accumulating and (text_chunks or tool_call_chunks):
+            # Always set structured llm.output_messages from chunks when available.
+            if text_chunks or tool_call_chunks:
                 span.set_attributes(dict(_llm_output_messages(text_chunks, tool_call_chunks)))
+            # Set output.value: prefer raw vendor response, fall back to chunk reconstruction.
+            if self._raw_output_value:
+                span.set_attribute(OUTPUT_VALUE, self._raw_output_value)
+                span.set_attribute(OUTPUT_MIME_TYPE, OpenInferenceMimeTypeValues.JSON.value)
+            elif text_chunks or tool_call_chunks:
                 if output_attrs := _output_attributes(text_chunks, tool_call_chunks):
                     span.set_attributes(output_attrs)
         except Exception as e:
@@ -497,9 +492,11 @@ class OpenAIBaseStreamingClient(PlaygroundStreamingClient["AsyncOpenAI"]):
                     assert_never(tc.type)
             if tools.disable_parallel_tool_calls:
                 params["parallel_tool_calls"] = False
-            if dt := tools.tools:
+            if isinstance(tools.tools, PromptVendorTools):
+                params["tools"] = tools.tools.definitions  # type: ignore[typeddict-item]
+            elif tools.tools:
                 tool_list: list[ChatCompletionFunctionToolParam] = []
-                for tool in dt:
+                for tool in tools.tools:
                     f = tool.function
                     fn_def = FunctionDefinition(
                         name=f.name,
@@ -709,9 +706,11 @@ class OpenAIBaseStreamingClient(PlaygroundStreamingClient["AsyncOpenAI"]):
                     assert_never(tc.type)
             if tools.disable_parallel_tool_calls:
                 params["parallel_tool_calls"] = False
-            if dt := tools.tools:
+            if isinstance(tools.tools, PromptVendorTools):
+                params["tools"] = tools.tools.definitions  # type: ignore[typeddict-item]
+            elif tools.tools:
                 resp_tool_list: list[FunctionToolParam] = []
-                for tool in dt:
+                for tool in tools.tools:
                     f = tool.function
                     t = FunctionToolParam(
                         type="function",
@@ -830,6 +829,7 @@ class OpenAIBaseStreamingClient(PlaygroundStreamingClient["AsyncOpenAI"]):
                 )
                 if completion.usage is not None:
                     span.set_attributes(dict(self._llm_token_counts(completion.usage)))
+                self._raw_output_value = completion.model_dump_json(exclude_none=True)
                 for chunk in self._chunks_from_openai_chat_completion(completion):
                     yield chunk
             return
@@ -997,10 +997,7 @@ class OpenAIBaseStreamingClient(PlaygroundStreamingClient["AsyncOpenAI"]):
                 for chunk in self._chunks_from_openai_responses_response(resp):
                     yield chunk
             if completed_response is not None:
-                span.set_attribute(OUTPUT_MIME_TYPE, OpenInferenceMimeTypeValues.JSON.value)
-                span.set_attribute(
-                    OUTPUT_VALUE, completed_response.model_dump_json(exclude_none=True)
-                )
+                self._raw_output_value = completed_response.model_dump_json(exclude_none=True)
                 span.set_attributes(
                     dict(_ResponsesApiAttributes._get_attributes_from_response(completed_response))
                 )
@@ -1210,8 +1207,7 @@ class OpenAIBaseStreamingClient(PlaygroundStreamingClient["AsyncOpenAI"]):
                     assert_never(event.type)
 
         if completed_response is not None:
-            span.set_attribute(OUTPUT_MIME_TYPE, OpenInferenceMimeTypeValues.JSON.value)
-            span.set_attribute(OUTPUT_VALUE, completed_response.model_dump_json(exclude_none=True))
+            self._raw_output_value = completed_response.model_dump_json(exclude_none=True)
             span.set_attributes(
                 dict(_ResponsesApiAttributes._get_attributes_from_response(completed_response))
             )
@@ -1670,18 +1666,21 @@ class BedrockStreamingClient(PlaygroundStreamingClient["BedrockRuntimeClient"]):
             request["inferenceConfig"] = inference_config
 
         if tools:
-            tool_list: list[ToolTypeDef] = []
-            for tool in tools.tools:
-                fn = tool.function
-                tool_spec = ToolSpecificationTypeDef(
-                    name=fn.name,
-                    inputSchema=ToolInputSchemaTypeDef(
-                        json=fn.parameters if fn.parameters else {"type": "object"}
-                    ),
-                )
-                if fn.description:
-                    tool_spec["description"] = fn.description
-                tool_list.append(ToolTypeDef(toolSpec=tool_spec))
+            if isinstance(tools.tools, PromptVendorTools):
+                tool_list: list[ToolTypeDef] = tools.tools.definitions  # type: ignore[assignment]
+            else:
+                tool_list = []
+                for tool in tools.tools:
+                    fn = tool.function
+                    tool_spec = ToolSpecificationTypeDef(
+                        name=fn.name,
+                        inputSchema=ToolInputSchemaTypeDef(
+                            json=fn.parameters if fn.parameters else {"type": "object"}
+                        ),
+                    )
+                    if fn.description:
+                        tool_spec["description"] = fn.description
+                    tool_list.append(ToolTypeDef(toolSpec=tool_spec))
 
             tool_config = ToolConfigurationTypeDef(tools=tool_list)
 
@@ -1795,6 +1794,7 @@ class BedrockStreamingClient(PlaygroundStreamingClient["BedrockRuntimeClient"]):
             )
             if not stream_model_output:
                 converse_response = await client.converse(**request)
+                self._raw_output_value = safe_json_dumps(converse_response)
                 for chunk in self._chunks_from_converse_response(converse_response, span):
                     yield chunk
                 return
@@ -2064,8 +2064,6 @@ class OpenAIResponsesAPIStreamingClient(
 ):
     """OpenAI Responses API (responses.create) for gpt-5.2, gpt-5.1, etc."""
 
-    response_attributes_are_auto_accumulating = True
-
     @override
     async def _chat_completion_create(
         self,
@@ -2184,8 +2182,6 @@ class AzureOpenAIResponsesAPIStreamingClient(
     AzureOpenAIStreamingClient,
 ):
     """Azure OpenAI Responses API (responses.create) for gpt-5.2, gpt-5.1, etc."""
-
-    response_attributes_are_auto_accumulating = True
 
     @override
     async def _chat_completion_create(
@@ -2429,9 +2425,11 @@ class AnthropicStreamingClient(PlaygroundStreamingClient["AsyncAnthropic"]):
                 params["tool_choice"] = ToolChoiceAutoParam(
                     type="auto", disable_parallel_tool_use=True
                 )
-            if dt := tools.tools:
+            if isinstance(tools.tools, PromptVendorTools):
+                params["tools"] = tools.tools.definitions  # type: ignore[typeddict-item]
+            elif tools.tools:
                 tool_list: list[ToolParam] = []
-                for tool in dt:
+                for tool in tools.tools:
                     f = tool.function
                     t = ToolParam(
                         input_schema=f.parameters if f.parameters else {"type": "object"},
@@ -2558,6 +2556,7 @@ class AnthropicStreamingClient(PlaygroundStreamingClient["AsyncAnthropic"]):
                 message = await client.messages.create(**params)
                 if message.usage:
                     self._anthropic_apply_usage_to_span(span, message.usage)
+                self._raw_output_value = message.model_dump_json(exclude_none=True)
                 for block in message.content:
                     if block.type == "text":
                         yield TextChunk(content=block.text)
@@ -2604,6 +2603,7 @@ class AnthropicStreamingClient(PlaygroundStreamingClient["AsyncAnthropic"]):
                 elif event.type == "text":
                     yield TextChunk(content=event.text)
                 elif event.type == "message_stop":
+                    self._raw_output_value = event.message.model_dump_json(exclude_none=True)
                     usage = event.message.usage
                     output_token_counts: dict[str, Any] = {}
                     if usage.output_tokens:
@@ -2853,10 +2853,14 @@ class GoogleStreamingClient(PlaygroundStreamingClient["GoogleAsyncClient"]):
 
         google_tools: list[types.Tool] | None = None
         google_tool_config: types.ToolConfig | None = None
+        has_function_declarations = False
         if tools:
-            if dt := tools.tools:
+            if isinstance(tools.tools, PromptVendorTools):
+                google_tools = [types.Tool(**defn) for defn in tools.tools.definitions]
+            elif tools.tools:
+                has_function_declarations = True
                 function_declarations = []
-                for tool in dt:
+                for tool in tools.tools:
                     fn = tool.function
                     fd_kwargs: dict[str, Any] = {"name": fn.name}
                     if fn.description:
@@ -2866,7 +2870,9 @@ class GoogleStreamingClient(PlaygroundStreamingClient["GoogleAsyncClient"]):
                     function_declarations.append(types.FunctionDeclaration(**fd_kwargs))
                 google_tools = [types.Tool(function_declarations=function_declarations)]
 
-            if tc := tools.tool_choice:
+            # function_calling_config only applies when function_declarations
+            # are present — Google rejects it for built-in tools like google_search.
+            if has_function_declarations and (tc := tools.tool_choice):
                 if tc.type == "none":
                     fcc = types.FunctionCallingConfig(mode=types.FunctionCallingConfigMode.NONE)
                 elif tc.type == "zero_or_more":
@@ -3076,6 +3082,7 @@ class GoogleStreamingClient(PlaygroundStreamingClient["GoogleAsyncClient"]):
                     contents=contents,
                     config=config,
                 )
+                self._raw_output_value = response.model_dump_json(exclude_none=True)
                 for chunk in self._iter_gemini_response_chunks(response, span):
                     yield chunk
             return

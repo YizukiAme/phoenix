@@ -186,7 +186,10 @@ async function authStatusHandler(options: AuthStatusOptions): Promise<void> {
   }
 
   // Resolve the active profile name for display purposes.
-  const activeProfileName = resolveActiveProfileName(profilesFile, options.profile);
+  const activeProfileName = resolveActiveProfileName(
+    profilesFile,
+    options.profile
+  );
 
   const result = await fetchViewer(config);
   const output = formatAuthStatus(
@@ -405,7 +408,9 @@ async function authProfilesDeleteHandler(
   let newActiveProfile = file.activeProfile;
   if (file.activeProfile === name) {
     newActiveProfile = null;
-    writeProgress({ message: `Warning: Active profile "${name}" was deleted. No profile is now active.` });
+    writeProgress({
+      message: `Warning: Active profile "${name}" was deleted. No profile is now active.`,
+    });
   }
 
   saveProfiles({

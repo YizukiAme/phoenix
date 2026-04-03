@@ -88,10 +88,7 @@ export function parseProfilesFile(rawJson: string): ProfilesParseResult {
     };
   }
 
-  if (
-    obj.activeProfile !== null &&
-    typeof obj.activeProfile !== "string"
-  ) {
+  if (obj.activeProfile !== null && typeof obj.activeProfile !== "string") {
     return {
       ok: false,
       reason: "Profiles file 'activeProfile' must be a string or null",
@@ -299,5 +296,8 @@ export function saveProfiles(
 ): void {
   const filePath = options?.profilesPath ?? getProfilesPath();
   fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
-  fs.writeFileSync(filePath, JSON.stringify(data, null, 2) + "\n", { encoding: "utf-8", mode: 0o600 });
+  fs.writeFileSync(filePath, JSON.stringify(data, null, 2) + "\n", {
+    encoding: "utf-8",
+    mode: 0o600,
+  });
 }

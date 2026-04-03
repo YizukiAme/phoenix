@@ -265,7 +265,9 @@ describe("Configuration", () => {
       writeTempProfiles(tmpDir, {
         version: 1,
         activeProfile: "prod",
-        profiles: { prod: { endpoint: "https://prod.example.com", apiKey: "profile-key" } },
+        profiles: {
+          prod: { endpoint: "https://prod.example.com", apiKey: "profile-key" },
+        },
       });
       const config = resolveConfig({ cliOptions: {} });
       expect(config.apiKey).toBe("profile-key");
@@ -303,7 +305,9 @@ describe("Configuration", () => {
       writeTempProfiles(tmpDir, {
         version: 1,
         activeProfile: "prod",
-        profiles: { prod: { endpoint: "https://prod.example.com", apiKey: "profile-key" } },
+        profiles: {
+          prod: { endpoint: "https://prod.example.com", apiKey: "profile-key" },
+        },
       });
       process.env.PHOENIX_HOST = "http://env-host:6006";
 

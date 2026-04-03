@@ -1,9 +1,8 @@
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
 import { CommanderError } from "commander";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createAuthCommand,
@@ -525,7 +524,13 @@ describe("auth profiles command integration", () => {
 
   it("create adds a new profile and writes it to disk", async () => {
     await runAuthCommand(
-      ["profile", "create", "staging", "--endpoint", "https://staging.example.com"],
+      [
+        "profile",
+        "create",
+        "staging",
+        "--endpoint",
+        "https://staging.example.com",
+      ],
       { logSpy, errorSpy, exitSpy }
     );
 
@@ -609,7 +614,13 @@ describe("auth profiles command integration", () => {
   it("create exits with error for invalid profile name", async () => {
     await expect(
       runAuthCommand(
-        ["profile", "create", "my profile!", "--endpoint", "http://localhost:6006"],
+        [
+          "profile",
+          "create",
+          "my profile!",
+          "--endpoint",
+          "http://localhost:6006",
+        ],
         { logSpy, errorSpy, exitSpy }
       )
     ).rejects.toThrow();
@@ -841,11 +852,7 @@ describe("auth switch command integration", () => {
   it("switch exits with error on corrupt profiles file (strict mode)", async () => {
     const pxDir = path.join(tmpDir, "px");
     fs.mkdirSync(pxDir, { recursive: true });
-    fs.writeFileSync(
-      path.join(pxDir, "profiles.json"),
-      "not-json",
-      "utf-8"
-    );
+    fs.writeFileSync(path.join(pxDir, "profiles.json"), "not-json", "utf-8");
 
     await expect(
       runAuthCommand(["switch", "dev"], { logSpy, errorSpy, exitSpy })

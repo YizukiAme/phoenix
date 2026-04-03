@@ -47,7 +47,11 @@ describe("parseProfilesFile", () => {
   });
 
   it("returns ok=false for unsupported version", () => {
-    const raw = JSON.stringify({ version: 2, activeProfile: null, profiles: {} });
+    const raw = JSON.stringify({
+      version: 2,
+      activeProfile: null,
+      profiles: {},
+    });
     const result = parseProfilesFile(raw);
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -71,7 +75,11 @@ describe("parseProfilesFile", () => {
   });
 
   it("returns ok=false when profiles is an array", () => {
-    const raw = JSON.stringify({ version: 1, activeProfile: null, profiles: [] });
+    const raw = JSON.stringify({
+      version: 1,
+      activeProfile: null,
+      profiles: [],
+    });
     const result = parseProfilesFile(raw);
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -129,7 +137,11 @@ describe("parseProfilesFile", () => {
   });
 
   it("returns ok=true for minimal valid file", () => {
-    const raw = JSON.stringify({ version: 1, activeProfile: null, profiles: {} });
+    const raw = JSON.stringify({
+      version: 1,
+      activeProfile: null,
+      profiles: {},
+    });
     const result = parseProfilesFile(raw);
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -149,7 +161,9 @@ describe("parseProfilesFile", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.data.activeProfile).toBe("prod");
-      expect(result.data.profiles.prod.endpoint).toBe("https://prod.example.com");
+      expect(result.data.profiles.prod.endpoint).toBe(
+        "https://prod.example.com"
+      );
     }
   });
 
@@ -207,7 +221,10 @@ describe("parseProfilesFile", () => {
       activeProfile: "staging",
       profiles: {
         dev: { endpoint: "http://localhost:6006" },
-        staging: { endpoint: "https://staging.example.com", apiKey: "staging-key" },
+        staging: {
+          endpoint: "https://staging.example.com",
+          apiKey: "staging-key",
+        },
         prod: { endpoint: "https://prod.example.com", apiKey: "prod-key" },
       },
     });

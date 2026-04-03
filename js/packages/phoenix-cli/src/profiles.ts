@@ -210,16 +210,15 @@ export function getProfile(
 // ---------------------------------------------------------------------------
 
 /**
- * Return the Phoenix config directory, respecting the XDG Base Directory
- * Specification. Falls back to `~/.config/phoenix` when XDG_CONFIG_HOME is
- * not set.
+ * Return the Phoenix config directory. Respects `XDG_CONFIG_HOME` if set
+ * (returns `$XDG_CONFIG_HOME/phoenix`), otherwise falls back to `~/.px`.
  */
 export function getConfigDir(): string {
   const xdgConfigHome = process.env.XDG_CONFIG_HOME;
-  const base = xdgConfigHome
-    ? xdgConfigHome
-    : path.join(os.homedir(), ".config");
-  return path.join(base, "phoenix");
+  if (xdgConfigHome) {
+    return path.join(xdgConfigHome, "phoenix");
+  }
+  return path.join(os.homedir(), ".px");
 }
 
 /**

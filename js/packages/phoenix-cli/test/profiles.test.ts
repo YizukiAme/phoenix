@@ -387,10 +387,10 @@ describe("getConfigDir", () => {
     process.env = originalEnv;
   });
 
-  it("falls back to ~/.config/phoenix when XDG_CONFIG_HOME is unset", () => {
+  it("falls back to ~/.px when XDG_CONFIG_HOME is unset", () => {
     delete process.env.XDG_CONFIG_HOME;
     const dir = getConfigDir();
-    expect(dir).toBe(path.join(os.homedir(), ".config", "phoenix"));
+    expect(dir).toBe(path.join(os.homedir(), ".px"));
   });
 
   it("uses XDG_CONFIG_HOME when set", () => {
@@ -414,7 +414,7 @@ describe("getProfilesPath", () => {
   it("returns path ending in profiles.json within getConfigDir()", () => {
     delete process.env.XDG_CONFIG_HOME;
     const p = getProfilesPath();
-    expect(p).toBe(path.join(os.homedir(), ".config", "phoenix", "profiles.json"));
+    expect(p).toBe(path.join(os.homedir(), ".px", "profiles.json"));
   });
 
   it("respects XDG_CONFIG_HOME for the profiles path", () => {

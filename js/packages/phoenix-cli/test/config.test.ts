@@ -21,7 +21,7 @@ import { type ProfilesFile, saveProfiles } from "../src/profiles";
 /**
  * Write a profiles file into a temp XDG_CONFIG_HOME directory so that
  * loadConfigFromProfile() / resolveConfig() can read it without touching
- * the real ~/.config/phoenix/profiles.json.
+ * the real ~/.px/profiles.json.
  */
 function writeTempProfiles(tmpDir: string, data: ProfilesFile): void {
   const phoenixConfigDir = path.join(tmpDir, "phoenix");

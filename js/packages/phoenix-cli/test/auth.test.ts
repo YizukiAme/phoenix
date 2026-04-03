@@ -320,7 +320,7 @@ describe("Auth Commands", () => {
 
 /**
  * Helper: write a profiles file into the temp XDG_CONFIG_HOME directory so
- * that command handlers pick it up without touching ~/.config/phoenix.
+ * that command handlers pick it up without touching ~/.px.
  */
 function writeTempProfiles(tmpDir: string, data: ProfilesFile): void {
   const phoenixDir = path.join(tmpDir, "phoenix");

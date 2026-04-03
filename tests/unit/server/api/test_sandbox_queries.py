@@ -173,15 +173,15 @@ async def test_sandbox_backends_config_field_specs(
         "displayName": "Template",
         "fieldType": "string",
         "required": False,
-        "description": "",
+        "description": "E2B sandbox template ID. Defaults to 'base'.",
         "choices": None,
     }
     assert spec_by_key["cwd"] == {
         "key": "cwd",
-        "displayName": "Cwd",
+        "displayName": "Working Directory",
         "fieldType": "string",
         "required": False,
-        "description": "",
+        "description": "Working directory for code execution inside the sandbox.",
         "choices": None,
     }
     assert spec_by_key["metadata"] == {
@@ -189,7 +189,7 @@ async def test_sandbox_backends_config_field_specs(
         "displayName": "Metadata",
         "fieldType": "string",
         "required": False,
-        "description": "",
+        "description": "Metadata string attached to the sandbox at creation time.",
         "choices": None,
     }
 

@@ -516,6 +516,15 @@ input ConnectionConfigInput {
   project: String = null
 }
 
+type ConfigFieldSpecType {
+  key: String!
+  displayName: String!
+  fieldType: String!
+  required: Boolean!
+  description: String!
+  choices: [String!]
+}
+
 union ContentPart = TextContentPart | ToolCallContentPart | ToolResultContentPart
 
 input ContentPartInput @oneOf {
@@ -3063,6 +3072,7 @@ type SandboxBackendInfo {
   supportedLanguages: [Language!]!
   status: SandboxBackendStatus!
   dependencyHints: [String!]!
+  configFieldSpecs: [ConfigFieldSpecType!]!
 }
 
 enum SandboxBackendStatus {

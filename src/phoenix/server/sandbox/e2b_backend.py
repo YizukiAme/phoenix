@@ -14,7 +14,7 @@ from typing import Any, Optional
 from phoenix.config import ENV_PHOENIX_SANDBOX_API_KEY
 
 from .types import (
-    ConfigFieldSpec,
+    E2BConfig,
     ExecutionResult,
     SandboxAdapter,
     SandboxBackend,
@@ -50,7 +50,12 @@ class E2BSandboxBackend(SandboxBackend):
         return AsyncSandbox
 
     def _create_kwargs(self) -> dict[str, Any]:
-        """Build kwargs for AsyncSandbox.create()."""
+        """Build kwargs for AsyncSandbox.create().
+
+        The E2B SDK expects metadata as Dict[str, str]. A string value from
+        the config is passed under the key ``"info"``, so the sandbox is
+        tagged with ``{"info": "<value>"}``.
+        """
         kwargs: dict[str, Any] = {"api_key": self._api_key, "template": self._template}
         if self._metadata is not None:
             kwargs["metadata"] = {"info": self._metadata}
@@ -118,29 +123,7 @@ class E2BAdapter(SandboxAdapter):
     key = "E2B"
     display_name = "E2B"
     supported_languages = ["PYTHON"]
-    config_field_specs: list[ConfigFieldSpec] = [
-        ConfigFieldSpec(
-            key="template",
-            display_name="Template",
-            field_type="string",
-            required=False,
-            description="E2B sandbox template ID. Defaults to 'base'.",
-        ),
-        ConfigFieldSpec(
-            key="cwd",
-            display_name="Working Directory",
-            field_type="string",
-            required=False,
-            description="Working directory for code execution inside the sandbox.",
-        ),
-        ConfigFieldSpec(
-            key="metadata",
-            display_name="Metadata",
-            field_type="string",
-            required=False,
-            description="Metadata string attached to the sandbox at creation time.",
-        ),
-    ]
+    config_model = E2BConfig
 
     def build_backend(self, config: dict[str, Any]) -> SandboxBackend:
         api_key: str = (

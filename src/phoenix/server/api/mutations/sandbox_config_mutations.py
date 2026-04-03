@@ -90,11 +90,12 @@ class SandboxConfigMutationMixin:
             values = sandbox_config_from_input(input, provider_id=provider_id)
             config_dict = values.get("config", {}) or {}
             adapter = _SANDBOX_ADAPTERS.get(provider.backend_type)
-            if adapter is not None and hasattr(adapter, "validate_config"):
+            if adapter is not None:
                 try:
-                    adapter.validate_config(config_dict)
+                    config_dict = adapter.validate_config(config_dict)
                 except ValueError as exc:
                     raise BadRequest(str(exc))
+            values["config"] = config_dict
 
             row = models.SandboxConfig(**values)
             session.add(row)
@@ -137,9 +138,9 @@ class SandboxConfigMutationMixin:
                 )
                 if provider is not None:
                     adapter = _SANDBOX_ADAPTERS.get(provider.backend_type)
-                    if adapter is not None and hasattr(adapter, "validate_config"):
+                    if adapter is not None:
                         try:
-                            adapter.validate_config(config_dict)
+                            config_dict = adapter.validate_config(config_dict)
                         except ValueError as exc:
                             raise BadRequest(str(exc))
                 row.config = config_dict

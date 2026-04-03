@@ -14,6 +14,7 @@ from typing import Any, Optional
 from phoenix.config import ENV_PHOENIX_SANDBOX_TOKEN
 
 from .types import (
+    DaytonaConfig,
     ExecutionResult,
     SandboxAdapter,
     SandboxBackend,
@@ -86,6 +87,7 @@ class DaytonaAdapter(SandboxAdapter):
     key = "DAYTONA"
     display_name = "Daytona"
     supported_languages = ["PYTHON", "TYPESCRIPT"]
+    config_model = DaytonaConfig
     config_field_specs = []
 
     def build_backend(self, config: dict[str, Any]) -> SandboxBackend:

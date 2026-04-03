@@ -1,15 +1,17 @@
 """
 Core types for the sandbox backend system.
 
-Zero runtime dependencies — stdlib only (D2 design decision). Safe to import
-unconditionally regardless of optional extras.
+Only depends on stdlib and pydantic (a core Phoenix dependency). Safe to
+import unconditionally regardless of optional sandbox extras.
 """
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Literal, Optional
+from typing import Any, Literal, Optional, Type
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class UnsupportedOperation(Exception):
@@ -31,6 +33,56 @@ class ConfigFieldSpec:
     required: bool = False
     description: str = ""
     choices: Optional[list[str]] = None
+
+
+# ---------------------------------------------------------------------------
+# Per-adapter pydantic config models.
+# extra="allow" preserves unknown keys (D9 contract).
+# All config fields are optional — adapters use defaults for missing keys.
+# Field(title=...) drives ConfigFieldSpec.display_name derivation.
+# ---------------------------------------------------------------------------
+
+
+class E2BConfig(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    template: str = Field(
+        default="base",
+        title="Template",
+        description="E2B sandbox template ID. Defaults to 'base'.",
+    )
+    cwd: Optional[str] = Field(
+        default=None,
+        title="Working Directory",
+        description="Working directory for code execution inside the sandbox.",
+    )
+    metadata: Optional[str] = Field(
+        default=None,
+        title="Metadata",
+        description="Metadata string attached to the sandbox at creation time.",
+    )
+
+
+class DaytonaConfig(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    server_url: str = Field(
+        default="",
+        title="Server URL",
+        description="Daytona server URL. Leave empty to use the default.",
+    )
+
+
+class DenoConfig(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+
+class VercelConfig(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+
+class WASMConfig(BaseModel):
+    model_config = ConfigDict(extra="allow")
 
 
 @dataclass
@@ -114,6 +166,9 @@ class SandboxAdapter(ABC):
     #: Languages this adapter supports (must match Language.name values in DB).
     supported_languages: list[Literal["PYTHON", "TYPESCRIPT"]]
 
+    #: Pydantic model used for config validation. Subclasses override at class level.
+    config_model: Type[BaseModel] = BaseModel
+
     #: Specs for config keys accepted by this adapter. Subclasses override at class level.
     config_field_specs: list["ConfigFieldSpec"] = []
 
@@ -124,18 +179,16 @@ class SandboxAdapter(ABC):
 
     def validate_config(self, config: dict[str, Any]) -> dict[str, Any]:
         """
-        Validate config against config_field_specs. Returns the validated config.
+        Validate config via the adapter's pydantic config_model.
 
-        Contract (D9): unknown keys are preserved unchanged.
+        Returns the validated config dict (unknown keys preserved per D9).
         Raises ValueError on constraint violations (D3).
         """
-        for spec in self.config_field_specs:
-            if spec.required and spec.key not in config:
-                raise ValueError(f"Missing required config field: {spec.key!r}")
-            if spec.key in config and spec.field_type == "select" and spec.choices:
-                value = config[spec.key]
-                if value not in spec.choices:
-                    raise ValueError(
-                        f"Invalid value {value!r} for {spec.key!r}; must be one of {spec.choices}"
-                    )
-        return config
+        from pydantic import ValidationError
+
+        try:
+            validated = self.config_model.model_validate(config)
+        except ValidationError as exc:
+            raise ValueError(str(exc)) from exc
+        # model_dump preserves extra fields because models use extra="allow"
+        return validated.model_dump()

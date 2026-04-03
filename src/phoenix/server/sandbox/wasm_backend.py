@@ -28,12 +28,14 @@ from .types import (
     SandboxAdapter,
     SandboxBackend,
     UnsupportedOperation,
+    WASMConfig,
 )
 
 logger = logging.getLogger(__name__)
 
 _DEFAULT_TIMEOUT_SECONDS = 30
 _EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="wasm-sandbox")
+
 
 # Module-level cache: path → (engine, compiled module).
 # Engine and module must be paired — a module compiled with one engine
@@ -108,10 +110,8 @@ class WASMBackend(BaseNoSessionBackend):
     def __init__(
         self,
         binary_path: Optional[Path] = None,
-        timeout: int = _DEFAULT_TIMEOUT_SECONDS,
     ) -> None:
         self._binary_path = binary_path
-        self._timeout = timeout
 
     def _resolve_binary(self) -> Path:
         if self._binary_path is not None:
@@ -136,7 +136,7 @@ class WASMBackend(BaseNoSessionBackend):
             _run_wasm,
             binary_path,
             code,
-            timeout if timeout is not None else self._timeout,
+            timeout if timeout is not None else _DEFAULT_TIMEOUT_SECONDS,
         )
 
     async def close(self) -> None:
@@ -147,6 +147,7 @@ class WASMAdapter(SandboxAdapter):
     key = "WASM"
     display_name = "WebAssembly (local)"
     supported_languages = ["PYTHON"]
+    config_model = WASMConfig
     config_field_specs = []
 
     def build_backend(self, config: dict[str, Any]) -> SandboxBackend:

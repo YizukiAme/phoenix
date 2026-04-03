@@ -19,6 +19,7 @@ from .types import (
     ExecutionResult,
     SandboxAdapter,
     SandboxBackend,
+    VercelConfig,
 )
 
 logger = logging.getLogger(__name__)
@@ -64,6 +65,7 @@ class VercelAdapter(SandboxAdapter):
     key = "VERCEL"
     display_name = "Vercel Sandbox"
     supported_languages = ["TYPESCRIPT"]
+    config_model = VercelConfig
     config_field_specs = []
 
     def build_backend(self, config: dict[str, Any]) -> SandboxBackend:

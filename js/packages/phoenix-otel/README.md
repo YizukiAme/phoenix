@@ -191,14 +191,18 @@ const summarize = traceChain(
 );
 
 // traceAgent — for autonomous agent entry points
-const supportAgent = traceAgent(async (question: string) => {
-  const docs = await searchDocs(question);
-  return summarize(JSON.stringify(docs));
-}, { name: "support-agent" });
+const supportAgent = traceAgent(
+  async (question: string) => {
+    const docs = await searchDocs(question);
+    return summarize(JSON.stringify(docs));
+  },
+  { name: "support-agent" }
+);
 
 // withSpan — general purpose, specify kind explicitly
 const retrieveDocs = withSpan(
-  async (query: string) => fetch(`/api/search?q=${query}`).then((r) => r.json()),
+  async (query: string) =>
+    fetch(`/api/search?q=${query}`).then((r) => r.json()),
   { name: "retrieve-docs", kind: "RETRIEVER" }
 );
 ```
@@ -221,18 +225,16 @@ import {
 
 register({ projectName: "my-app" });
 
-const handleQuery = traceChain(
-  async (query: string) => `Handled: ${query}`,
-  { name: "handle-query" }
-);
+const handleQuery = traceChain(async (query: string) => `Handled: ${query}`, {
+  name: "handle-query",
+});
 
 // All spans inside context.with() inherit session, user, and metadata
 await context.with(
   setMetadata(
-    setUser(
-      setSession(context.active(), { sessionId: "sess-123" }),
-      { userId: "user-456" }
-    ),
+    setUser(setSession(context.active(), { sessionId: "sess-123" }), {
+      userId: "user-456",
+    }),
     { environment: "production" }
   ),
   () => handleQuery("Hello")

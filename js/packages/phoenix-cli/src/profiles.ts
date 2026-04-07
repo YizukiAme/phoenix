@@ -95,11 +95,7 @@ export function parseProfilesFile(rawJson: string): ProfilesParseResult {
 
   // Check for unsupported version before full schema validation so we can
   // produce a specific actionable message.
-  if (
-    typeof parsed === "object" &&
-    parsed !== null &&
-    !Array.isArray(parsed)
-  ) {
+  if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
     const obj = parsed as Record<string, unknown>;
     if (obj.version !== 1) {
       return {

@@ -140,7 +140,9 @@ describe("parseProfilesFile", () => {
     const raw = JSON.stringify({
       version: 1,
       activeProfile: null,
-      profiles: { prod: { api_key: "secret", endpoint: "https://prod.example.com" } },
+      profiles: {
+        prod: { api_key: "secret", endpoint: "https://prod.example.com" },
+      },
     });
     const result = parseProfilesFile(raw);
     expect(result.ok).toBe(true);

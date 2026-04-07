@@ -136,30 +136,34 @@ describe("parseProfilesFile", () => {
     expect(result.ok).toBe(false);
   });
 
-  it("returns ok=false when a profile entry has an unknown field (strict mode)", () => {
+  it("silently strips unknown fields from profile entries (default strip mode)", () => {
     const raw = JSON.stringify({
       version: 1,
       activeProfile: null,
-      profiles: { prod: { api_key: "secret" } },
+      profiles: { prod: { api_key: "secret", endpoint: "https://prod.example.com" } },
     });
     const result = parseProfilesFile(raw);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.reason).toMatch(/"api_key"/);
-      expect(result.reason).toMatch(/"prod"/);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      // Unknown field stripped, known field preserved
+      expect(result.data.profiles.prod).toEqual({
+        endpoint: "https://prod.example.com",
+      });
+      expect("api_key" in result.data.profiles.prod).toBe(false);
     }
   });
 
-  it("returns ok=false and names the offending key for camelCase typos", () => {
+  it("silently strips camelCase typos from profile entries", () => {
     const raw = JSON.stringify({
       version: 1,
       activeProfile: null,
       profiles: { dev: { apikey: "abc" } },
     });
     const result = parseProfilesFile(raw);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.reason).toMatch(/"apikey"/);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.profiles.dev).toEqual({});
+      expect("apikey" in result.data.profiles.dev).toBe(false);
     }
   });
 

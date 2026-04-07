@@ -10,26 +10,31 @@
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
+import { z } from "zod";
+
+const ProfileEntrySchema = z.object({
+  endpoint: z.string().optional(),
+  apiKey: z.string().optional(),
+  project: z.string().optional(),
+  headers: z.record(z.string(), z.string()).optional(),
+});
+
+const ProfilesFileSchema = z.object({
+  version: z.literal(1),
+  activeProfile: z.union([z.string(), z.null()]),
+  profiles: z.record(z.string(), ProfileEntrySchema),
+});
 
 /**
  * A single named profile entry. All fields are optional — a profile may
  * override only a subset of configuration values.
  */
-export interface ProfileEntry {
-  endpoint?: string;
-  apiKey?: string;
-  project?: string;
-  headers?: Record<string, string>;
-}
+export type ProfileEntry = z.infer<typeof ProfileEntrySchema>;
 
 /**
  * On-disk schema for the profiles config file.
  */
-export interface ProfilesFile {
-  version: 1;
-  activeProfile: string | null;
-  profiles: Record<string, ProfileEntry>;
-}
+export type ProfilesFile = z.infer<typeof ProfilesFileSchema>;
 
 /**
  * Result type returned by `parseProfilesFile`. Using a discriminated union
@@ -61,6 +66,20 @@ export const DEFAULT_PROFILES_FILE: ProfilesFile = {
 };
 
 /**
+ * Format a Zod error path segment for human-readable messages.
+ */
+function formatZodPath(path: (string | number)[]): string {
+  return path
+    .map((segment, i) => {
+      if (typeof segment === "number") {
+        return `[${segment}]`;
+      }
+      return i === 0 ? segment : `.${segment}`;
+    })
+    .join("");
+}
+
+/**
  * Parse and validate a raw JSON string as a ProfilesFile.
  *
  * Returns `{ ok: false, reason }` rather than throwing on any parse failure
@@ -74,93 +93,86 @@ export function parseProfilesFile(rawJson: string): ProfilesParseResult {
     return { ok: false, reason: "Invalid JSON in profiles file" };
   }
 
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+  // Check for unsupported version before full schema validation so we can
+  // produce a specific actionable message.
+  if (
+    typeof parsed === "object" &&
+    parsed !== null &&
+    !Array.isArray(parsed)
+  ) {
+    const obj = parsed as Record<string, unknown>;
+    if (obj.version !== 1) {
+      return {
+        ok: false,
+        reason: `Unsupported profiles version ${obj.version}, expected 1. Run \`px self update\` to update.`,
+      };
+    }
+  }
+
+  const result = ProfilesFileSchema.safeParse(parsed);
+  if (result.success) {
+    return { ok: true, data: result.data };
+  }
+
+  // Format the first Zod error into a human-readable message that matches
+  // the path-based patterns expected by callers (e.g. `"prod".endpoint`).
+  const issue = result.error.issues[0];
+  const path = issue.path as (string | number)[];
+
+  // Root-level shape errors (non-object, array, null)
+  if (path.length === 0) {
     return { ok: false, reason: "Profiles file root must be an object" };
   }
 
-  const obj = parsed as Record<string, unknown>;
+  // profiles.<name> — entry is not an object
+  if (path.length === 2 && path[0] === "profiles") {
+    const name = path[1];
+    return { ok: false, reason: `Profile "${name}" must be an object` };
+  }
 
-  if (obj.version !== 1) {
-    const v = obj.version;
+  // profiles.<name>.<field> — field has wrong type
+  if (path.length === 3 && path[0] === "profiles") {
+    const name = path[1];
+    const field = path[2];
+    if (field === "headers") {
+      return {
+        ok: false,
+        reason: `Profile "${name}".headers must be an object`,
+      };
+    }
     return {
       ok: false,
-      reason: `Unsupported profiles version ${v}, expected 1. Run \`px self update\` to update.`,
+      reason: `Profile "${name}".${field} must be a string`,
     };
   }
 
-  if (obj.activeProfile !== null && typeof obj.activeProfile !== "string") {
+  // profiles.<name>.headers.<key> — header value has wrong type
+  if (path.length === 4 && path[0] === "profiles" && path[2] === "headers") {
+    const name = path[1];
+    const key = path[3];
+    return {
+      ok: false,
+      reason: `Profile "${name}".headers["${key}"] must be a string`,
+    };
+  }
+
+  // activeProfile wrong type
+  if (path[0] === "activeProfile") {
     return {
       ok: false,
       reason: "Profiles file 'activeProfile' must be a string or null",
     };
   }
 
-  if (
-    typeof obj.profiles !== "object" ||
-    obj.profiles === null ||
-    Array.isArray(obj.profiles)
-  ) {
-    return {
-      ok: false,
-      reason: "Profiles file 'profiles' must be an object",
-    };
+  // profiles field wrong type (array, non-object)
+  if (path[0] === "profiles") {
+    return { ok: false, reason: "Profiles file 'profiles' must be an object" };
   }
 
-  // Validate each profile entry has only the expected optional string fields.
-  for (const [name, entry] of Object.entries(
-    obj.profiles as Record<string, unknown>
-  )) {
-    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
-      return {
-        ok: false,
-        reason: `Profile "${name}" must be an object`,
-      };
-    }
-    const e = entry as Record<string, unknown>;
-    const knownFields = new Set(["endpoint", "apiKey", "project", "headers"]);
-    for (const key of Object.keys(e)) {
-      if (!knownFields.has(key)) {
-        return {
-          ok: false,
-          reason: `Profile "${name}" has unknown field "${key}" (known fields: endpoint, apiKey, project, headers)`,
-        };
-      }
-    }
-    for (const field of ["endpoint", "apiKey", "project"] as const) {
-      if (field in e && typeof e[field] !== "string") {
-        return {
-          ok: false,
-          reason: `Profile "${name}".${field} must be a string`,
-        };
-      }
-    }
-    if ("headers" in e) {
-      if (
-        typeof e.headers !== "object" ||
-        e.headers === null ||
-        Array.isArray(e.headers)
-      ) {
-        return {
-          ok: false,
-          reason: `Profile "${name}".headers must be an object`,
-        };
-      }
-      for (const [k, v] of Object.entries(
-        e.headers as Record<string, unknown>
-      )) {
-        if (typeof v !== "string") {
-          return {
-            ok: false,
-            reason: `Profile "${name}".headers["${k}"] must be a string`,
-          };
-        }
-      }
-    }
-  }
-
+  // Fallback: format path generically
   return {
-    ok: true,
-    data: parsed as ProfilesFile,
+    ok: false,
+    reason: `Invalid profiles file at ${formatZodPath(path)}: ${issue.message}`,
   };
 }
 

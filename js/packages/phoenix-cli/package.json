@@ -42,7 +42,8 @@
     "@arizeai/openinference-semantic-conventions": "^1.1.0",
     "@arizeai/phoenix-client": "workspace:*",
     "@arizeai/phoenix-config": "workspace:*",
-    "commander": "^12.1.0"
+    "commander": "^12.1.0",
+    "zod": "^4.0.14"
   },
   "devDependencies": {
     "@types/node": "^22.12.0",

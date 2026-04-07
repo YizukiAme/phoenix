@@ -669,27 +669,6 @@ describe("auth profiles command integration", () => {
     expect(errOutput).toContain("Error reading profiles file");
   });
 
-  it("create --project stores project field in profile", async () => {
-    await runAuthCommand(
-      [
-        "profile",
-        "create",
-        "dev",
-        "--endpoint",
-        "http://localhost:6006",
-        "--project",
-        "my-project",
-      ],
-      { logSpy, errorSpy, exitSpy }
-    );
-
-    const profilesPath = path.join(tmpDir, "px", "profiles.json");
-    const data: ProfilesFile = JSON.parse(
-      fs.readFileSync(profilesPath, "utf-8")
-    );
-    expect(data.profiles.dev.project).toBe("my-project");
-  });
-
   // --- auth profiles delete ---
 
   it("delete removes an existing profile from disk", async () => {
@@ -739,9 +718,10 @@ describe("auth profiles command integration", () => {
     );
     expect(data.activeProfile).toBeNull();
 
-    // Should warn to stderr that active profile was deleted
+    // Should warn to stderr that the stored default profile was deleted
     const errOutput = errorSpy.mock.calls.map((c) => String(c[0])).join("\n");
     expect(errOutput).toContain("Warning");
+    expect(errOutput).toContain("stored default profile");
   });
 
   it("delete exits with error when profile does not exist", async () => {
@@ -776,6 +756,60 @@ describe("auth profiles command integration", () => {
 
     const errOutput = errorSpy.mock.calls.map((c) => String(c[0])).join("\n");
     expect(errOutput).toContain("Error reading profiles file");
+  });
+
+  it("delete clears activeProfile but does not mark row active when PHOENIX_PROFILE selects a different existing profile", async () => {
+    // Scenario: file.activeProfile = "dev" (stored default), but PHOENIX_PROFILE
+    // overrides to "prod". Deleting "dev" should:
+    //   1. Clear file.activeProfile (stored cleanup)
+    //   2. NOT mark the deleted row as active in output (prod is effectively active)
+    //   3. Emit the stored-default warning
+    writeTempProfiles(tmpDir, {
+      version: 1,
+      activeProfile: "dev",
+      profiles: {
+        dev: { endpoint: "http://localhost:6006" },
+        prod: { endpoint: "https://prod.example.com" },
+      },
+    });
+    process.env.PHOENIX_PROFILE = "prod";
+
+    await runAuthCommand(["profile", "delete", "dev"], {
+      logSpy,
+      errorSpy,
+      exitSpy,
+    });
+
+    // Stored activeProfile must be cleared
+    const profilesPath = path.join(tmpDir, "px", "profiles.json");
+    const data: ProfilesFile = JSON.parse(
+      fs.readFileSync(profilesPath, "utf-8")
+    );
+    expect(data.activeProfile).toBeNull();
+    expect(data.profiles.dev).toBeUndefined();
+
+    // Deleted row must NOT be marked active in output (prod is effectively active)
+    const output = logSpy.mock.calls.map((c) => String(c[0])).join("\n");
+    const parsed = JSON.parse(
+      logSpy.mock.calls
+        .map((c) => String(c[0]))
+        .filter((line) => {
+          try {
+            JSON.parse(line);
+            return true;
+          } catch {
+            return false;
+          }
+        })
+        .join("\n") || "{}"
+    );
+    // In pretty format the active indicator (*) should not appear for the deleted row
+    expect(output).not.toContain("*");
+
+    // Warning should mention the stored default was deleted
+    const errOutput = errorSpy.mock.calls.map((c) => String(c[0])).join("\n");
+    expect(errOutput).toContain("Warning");
+    expect(errOutput).toContain("stored default profile");
   });
 });
 

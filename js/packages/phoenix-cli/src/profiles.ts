@@ -117,6 +117,15 @@ export function parseProfilesFile(rawJson: string): ProfilesParseResult {
       };
     }
     const e = entry as Record<string, unknown>;
+    const knownFields = new Set(["endpoint", "apiKey", "project", "headers"]);
+    for (const key of Object.keys(e)) {
+      if (!knownFields.has(key)) {
+        return {
+          ok: false,
+          reason: `Profile "${name}" has unknown field "${key}" (known fields: endpoint, apiKey, project, headers)`,
+        };
+      }
+    }
     for (const field of ["endpoint", "apiKey", "project"] as const) {
       if (field in e && typeof e[field] !== "string") {
         return {
@@ -178,16 +187,23 @@ export function validateProfileName(name: string): boolean {
  *
  * Returns `undefined` (rather than throwing) when the referenced name does
  * not exist in the profiles record — callers fall through to env vars / defaults.
+ *
+ * Returns both the name and entry together so callers never need to re-resolve
+ * the name separately.
  */
 export function getActiveProfile(
   file: ProfilesFile,
   overrideName?: string
-): ProfileEntry | undefined {
+): { name: string; entry: ProfileEntry } | undefined {
   if (overrideName !== undefined) {
-    return file.profiles[overrideName];
+    const entry = file.profiles[overrideName];
+    return entry !== undefined ? { name: overrideName, entry } : undefined;
   }
   if (file.activeProfile !== null) {
-    return file.profiles[file.activeProfile];
+    const entry = file.profiles[file.activeProfile];
+    return entry !== undefined
+      ? { name: file.activeProfile, entry }
+      : undefined;
   }
   return undefined;
 }

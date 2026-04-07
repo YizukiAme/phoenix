@@ -99,12 +99,13 @@ export function loadConfigFromProfile(profileName?: string): PhoenixConfig {
   const profilesFile = loadProfiles();
   const envProfileName = getStrFromEnvironment(ENV_PHOENIX_PROFILE);
   const resolvedName = profileName ?? envProfileName;
-  const entry = getActiveProfile(profilesFile, resolvedName);
+  const active = getActiveProfile(profilesFile, resolvedName);
 
-  if (!entry) {
+  if (!active) {
     return {};
   }
 
+  const { entry } = active;
   const config: PhoenixConfig = {};
   if (entry.endpoint) config.endpoint = entry.endpoint;
   if (entry.apiKey) config.apiKey = entry.apiKey;

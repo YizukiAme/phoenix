@@ -1,4 +1,4 @@
-import { getBuiltInDefaults, loadConfigFromEnvironment } from "./config";
+import { resolveConfig } from "./config";
 import { writeOutput } from "./io";
 import { getCliVersionStatus } from "./version";
 
@@ -54,7 +54,7 @@ export function renderBanner({ infoLines }: { infoLines: string[] }): string {
  * Print the Phoenix CLI banner with connection and update info aligned to the right of the logo.
  */
 export async function printBanner(): Promise<void> {
-  const config = { ...getBuiltInDefaults(), ...loadConfigFromEnvironment() };
+  const config = resolveConfig({ cliOptions: {} });
   const versionStatus = await getCliVersionStatus();
   const infoLines = getBannerInfoLines({
     serverUrl: config.endpoint ?? "not set",

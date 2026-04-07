@@ -136,6 +136,33 @@ describe("parseProfilesFile", () => {
     expect(result.ok).toBe(false);
   });
 
+  it("returns ok=false when a profile entry has an unknown field (strict mode)", () => {
+    const raw = JSON.stringify({
+      version: 1,
+      activeProfile: null,
+      profiles: { prod: { api_key: "secret" } },
+    });
+    const result = parseProfilesFile(raw);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.reason).toMatch(/"api_key"/);
+      expect(result.reason).toMatch(/"prod"/);
+    }
+  });
+
+  it("returns ok=false and names the offending key for camelCase typos", () => {
+    const raw = JSON.stringify({
+      version: 1,
+      activeProfile: null,
+      profiles: { dev: { apikey: "abc" } },
+    });
+    const result = parseProfilesFile(raw);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.reason).toMatch(/"apikey"/);
+    }
+  });
+
   it("returns ok=true for minimal valid file", () => {
     const raw = JSON.stringify({
       version: 1,
@@ -316,22 +343,24 @@ describe("getActiveProfile", () => {
     profiles: { dev: devEntry, prod: prodEntry },
   };
 
-  it("returns the env-override profile when envProfileName is provided and exists", () => {
+  it("returns { name, entry } when overrideName is provided and exists", () => {
     const result = getActiveProfile(file, "prod");
-    expect(result).toBe(prodEntry);
+    expect(result).toEqual({ name: "prod", entry: prodEntry });
+    expect(result?.entry).toBe(prodEntry);
   });
 
-  it("returns undefined when envProfileName is provided but does not exist", () => {
+  it("returns undefined when overrideName is provided but does not exist", () => {
     const result = getActiveProfile(file, "nonexistent");
     expect(result).toBeUndefined();
   });
 
-  it("returns the activeProfile entry when no env override", () => {
+  it("returns { name, entry } for the activeProfile when no override", () => {
     const result = getActiveProfile(file);
-    expect(result).toBe(devEntry);
+    expect(result).toEqual({ name: "dev", entry: devEntry });
+    expect(result?.entry).toBe(devEntry);
   });
 
-  it("returns undefined when activeProfile is null and no env override", () => {
+  it("returns undefined when activeProfile is null and no override", () => {
     const noActive: ProfilesFile = { ...file, activeProfile: null };
     const result = getActiveProfile(noActive);
     expect(result).toBeUndefined();
@@ -343,10 +372,11 @@ describe("getActiveProfile", () => {
     expect(result).toBeUndefined();
   });
 
-  it("env override takes precedence over activeProfile", () => {
-    // activeProfile is "dev" but env says "prod"
+  it("override takes precedence over activeProfile", () => {
+    // activeProfile is "dev" but override says "prod"
     const result = getActiveProfile(file, "prod");
-    expect(result).toBe(prodEntry);
+    expect(result?.name).toBe("prod");
+    expect(result?.entry).toBe(prodEntry);
   });
 
   it("returns undefined on empty profiles with no active", () => {
@@ -589,6 +619,19 @@ describe("loadProfiles / saveProfiles", () => {
     expect(raw).toContain("  ");
     // ends with a newline
     expect(raw.endsWith("\n")).toBe(true);
+  });
+
+  it("writes file with mode 0o600 (owner read/write only)", () => {
+    const data: ProfilesFile = {
+      version: 1,
+      activeProfile: null,
+      profiles: { dev: { endpoint: "http://localhost:6006" } },
+    };
+    saveProfiles(data, { profilesPath });
+
+    const stat = fs.statSync(profilesPath);
+    // Mask to the low 9 permission bits (ignore file type bits)
+    expect(stat.mode & 0o777).toBe(0o600);
   });
 
   it("creates parent directories if they do not exist", () => {

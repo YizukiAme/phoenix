@@ -12,6 +12,7 @@ import { writeError, writeOutput, writeProgress } from "../io";
 import {
   type ProfilesFile,
   ProfilesFileError,
+  getActiveProfile,
   loadProfiles,
   saveProfiles,
   validateProfileName,
@@ -186,10 +187,11 @@ async function authStatusHandler(options: AuthStatusOptions): Promise<void> {
   }
 
   // Resolve the active profile name for display purposes.
-  const activeProfileName = resolveActiveProfileName(
+  const envProfileName = getStrFromEnvironment(ENV_PHOENIX_PROFILE);
+  const activeProfileName = getActiveProfile(
     profilesFile,
-    options.profile
-  );
+    options.profile ?? envProfileName
+  )?.name;
 
   const result = await fetchViewer(config);
   const output = formatAuthStatus(
@@ -227,38 +229,11 @@ function createAuthStatusCommand(): Command {
 // ---------------------------------------------------------------------------
 
 /**
- * Resolve the active profile name for display purposes.
- *
- * Resolution order (highest priority first):
- *   1. `profileName` argument (from --profile CLI flag)
- *   2. `PHOENIX_PROFILE` environment variable
- *   3. `file.activeProfile` if set and found in profiles
- *
- * Returns undefined if no profile resolves to an existing entry.
- */
-function resolveActiveProfileName(
-  file: ProfilesFile,
-  profileName?: string
-): string | undefined {
-  const envProfileName = getStrFromEnvironment(ENV_PHOENIX_PROFILE);
-  const resolved = profileName ?? envProfileName;
-  if (resolved !== undefined) {
-    return file.profiles[resolved] !== undefined ? resolved : undefined;
-  }
-  if (
-    file.activeProfile !== null &&
-    file.profiles[file.activeProfile] !== undefined
-  ) {
-    return file.activeProfile;
-  }
-  return undefined;
-}
-
-/**
  * Build a ProfileListEntry array from a ProfilesFile, marking the active profile.
  */
 function buildProfileListEntries(file: ProfilesFile): ProfileListEntry[] {
-  const activeName = resolveActiveProfileName(file);
+  const envProfileName = getStrFromEnvironment(ENV_PHOENIX_PROFILE);
+  const activeName = getActiveProfile(file, envProfileName)?.name;
   return Object.entries(file.profiles).map(([name, entry]) => ({
     name,
     endpoint: entry.endpoint,
@@ -420,17 +395,21 @@ async function authProfilesDeleteHandler(
   }
 
   const deletedEntry = file.profiles[name];
-  const wasActive =
-    name === resolveActiveProfileName(file) || file.activeProfile === name;
+  const envProfileName = getStrFromEnvironment(ENV_PHOENIX_PROFILE);
+  // Effective-active factors in PHOENIX_PROFILE override so the output row is
+  // marked active only when the deleted profile was actually in use.
+  const wasActive = name === getActiveProfile(file, envProfileName)?.name;
 
   const updatedProfiles = { ...file.profiles };
   delete updatedProfiles[name];
 
+  // Persistence cleanup: only clear storedactiveProfile when this profile was
+  // the stored default — PHOENIX_PROFILE may still select a different profile.
   let newActiveProfile = file.activeProfile;
   if (file.activeProfile === name) {
     newActiveProfile = null;
     writeProgress({
-      message: `Warning: Active profile "${name}" was deleted. No profile is now active.`,
+      message: `Warning: "${name}" was the stored default profile and has been deleted. Run \`px auth switch <name>\` to set a new default.`,
     });
   }
 

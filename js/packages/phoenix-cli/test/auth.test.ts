@@ -535,7 +535,8 @@ describe("auth profiles command integration", () => {
     );
 
     const output = logSpy.mock.calls.map((c) => String(c[0])).join("\n");
-    expect(output).toContain('Profile "staging" created');
+    expect(output).toContain("staging");
+    expect(output).toContain("https://staging.example.com");
 
     // Verify the file was actually written
     const profilesPath = path.join(tmpDir, "px", "profiles.json");
@@ -566,7 +567,8 @@ describe("auth profiles command integration", () => {
     expect(data.activeProfile).toBe("prod");
 
     const output = logSpy.mock.calls.map((c) => String(c[0])).join("\n");
-    expect(output).toContain('Now using "prod" as active');
+    expect(output).toContain("prod");
+    expect(output).toContain("https://prod.example.com");
   });
 
   it("create with --api-key stores the key in the profile", async () => {
@@ -707,7 +709,8 @@ describe("auth profiles command integration", () => {
     });
 
     const output = logSpy.mock.calls.map((c) => String(c[0])).join("\n");
-    expect(output).toContain('"dev" deleted');
+    expect(output).toContain("dev");
+    expect(output).toContain("http://localhost:6006");
 
     const profilesPath = path.join(tmpDir, "px", "profiles.json");
     const data: ProfilesFile = JSON.parse(
@@ -824,7 +827,7 @@ describe("auth switch command integration", () => {
     await runAuthCommand(["switch", "prod"], { logSpy, errorSpy, exitSpy });
 
     const output = logSpy.mock.calls.map((c) => String(c[0])).join("\n");
-    expect(output).toContain('Switched to profile "prod"');
+    expect(output).toContain("prod");
     expect(output).toContain("https://prod.example.com");
 
     const profilesPath = path.join(tmpDir, "px", "profiles.json");

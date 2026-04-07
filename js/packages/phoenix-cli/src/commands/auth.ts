@@ -304,6 +304,8 @@ interface ProfilesCreateOptions {
   apiKey?: string;
   project?: string;
   setActive?: boolean;
+  format?: OutputFormat;
+  showSecrets?: boolean;
 }
 
 async function authProfilesCreateHandler(
@@ -358,11 +360,20 @@ async function authProfilesCreateHandler(
   };
 
   saveProfiles(newFile);
-  writeOutput({
-    message:
-      `Profile "${name}" created.` +
-      (options.setActive ? ` Now using "${name}" as active.` : ""),
+
+  const entry: ProfileListEntry = {
+    name,
+    endpoint: options.endpoint,
+    apiKey: options.apiKey,
+    project: options.project,
+    active: options.setActive === true,
+  };
+  const output = formatProfilesOutput({
+    profiles: [entry],
+    format: options.format,
+    showSecrets: options.showSecrets,
   });
+  writeOutput({ message: output });
 }
 
 function createAuthProfilesCreateCommand(): Command {
@@ -374,17 +385,23 @@ function createAuthProfilesCreateCommand(): Command {
     .option("--api-key <key>", "Phoenix API key for authentication")
     .option("--project <name>", "Default project name")
     .option("--set-active", "Set this profile as the active profile")
+    .option(
+      "--format <format>",
+      'Output format: pretty, json, or raw (default: "pretty")'
+    )
+    .option("--show-secrets", "Show API keys in plaintext instead of masking")
     .action(authProfilesCreateHandler);
   return command;
 }
 
 interface ProfilesDeleteOptions {
-  // no additional options
+  format?: OutputFormat;
+  showSecrets?: boolean;
 }
 
 async function authProfilesDeleteHandler(
   name: string,
-  _options: ProfilesDeleteOptions
+  options: ProfilesDeleteOptions
 ): Promise<void> {
   let file: ProfilesFile;
   try {
@@ -402,6 +419,10 @@ async function authProfilesDeleteHandler(
     process.exit(ExitCode.INVALID_ARGUMENT);
   }
 
+  const deletedEntry = file.profiles[name];
+  const wasActive =
+    name === resolveActiveProfileName(file) || file.activeProfile === name;
+
   const updatedProfiles = { ...file.profiles };
   delete updatedProfiles[name];
 
@@ -418,7 +439,20 @@ async function authProfilesDeleteHandler(
     profiles: updatedProfiles,
     activeProfile: newActiveProfile,
   });
-  writeOutput({ message: `Profile "${name}" deleted.` });
+
+  const entry: ProfileListEntry = {
+    name,
+    endpoint: deletedEntry.endpoint,
+    apiKey: deletedEntry.apiKey,
+    project: deletedEntry.project,
+    active: wasActive,
+  };
+  const output = formatProfilesOutput({
+    profiles: [entry],
+    format: options.format,
+    showSecrets: options.showSecrets,
+  });
+  writeOutput({ message: output });
 }
 
 function createAuthProfilesDeleteCommand(): Command {
@@ -426,6 +460,11 @@ function createAuthProfilesDeleteCommand(): Command {
   command
     .description("Delete an auth profile")
     .argument("<name>", "Profile name to delete")
+    .option(
+      "--format <format>",
+      'Output format: pretty, json, or raw (default: "pretty")'
+    )
+    .option("--show-secrets", "Show API keys in plaintext instead of masking")
     .action(authProfilesDeleteHandler);
   return command;
 }
@@ -446,7 +485,15 @@ export function createAuthProfilesCommand(): Command {
 // Auth switch command
 // ---------------------------------------------------------------------------
 
-async function authSwitchHandler(name: string): Promise<void> {
+interface SwitchOptions {
+  format?: OutputFormat;
+  showSecrets?: boolean;
+}
+
+async function authSwitchHandler(
+  name: string,
+  options: SwitchOptions
+): Promise<void> {
   let file: ProfilesFile;
   try {
     file = loadProfiles({ strict: true });
@@ -468,11 +515,19 @@ async function authSwitchHandler(name: string): Promise<void> {
 
   saveProfiles({ ...file, activeProfile: name });
 
-  const lines = [`Switched to profile "${name}".`];
-  if (entry.endpoint) {
-    lines.push(`  Endpoint: ${entry.endpoint}`);
-  }
-  writeOutput({ message: lines.join("\n") });
+  const profileEntry: ProfileListEntry = {
+    name,
+    endpoint: entry.endpoint,
+    apiKey: entry.apiKey,
+    project: entry.project,
+    active: true,
+  };
+  const output = formatProfilesOutput({
+    profiles: [profileEntry],
+    format: options.format,
+    showSecrets: options.showSecrets,
+  });
+  writeOutput({ message: output });
 }
 
 /**
@@ -483,6 +538,11 @@ export function createAuthSwitchCommand(): Command {
   command
     .description("Switch the active auth profile")
     .argument("<name>", "Profile name to activate")
+    .option(
+      "--format <format>",
+      'Output format: pretty, json, or raw (default: "pretty")'
+    )
+    .option("--show-secrets", "Show API keys in plaintext instead of masking")
     .action(authSwitchHandler);
   return command;
 }

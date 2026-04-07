@@ -8,7 +8,6 @@ import {
   ENV_PHOENIX_HOST,
   ENV_PHOENIX_LOG_LEVEL,
   ENV_PHOENIX_PORT,
-  ENV_PHOENIX_PROFILE,
   type EnvironmentConfig,
   getEnvironmentConfig,
   getHeadersFromEnvironment,
@@ -104,7 +103,6 @@ describe("env", () => {
     ENV_PHOENIX_CLIENT_HEADERS,
     ENV_PHOENIX_COLLECTOR_ENDPOINT,
     ENV_PHOENIX_API_KEY,
-    ENV_PHOENIX_PROFILE,
   ];
 
   beforeEach(() => {
@@ -134,7 +132,6 @@ describe("env", () => {
       expect(ENV_PHOENIX_CLIENT_HEADERS).toBe("PHOENIX_CLIENT_HEADERS");
       expect(ENV_PHOENIX_COLLECTOR_ENDPOINT).toBe("PHOENIX_COLLECTOR_ENDPOINT");
       expect(ENV_PHOENIX_API_KEY).toBe("PHOENIX_API_KEY");
-      expect(ENV_PHOENIX_PROFILE).toBe("PHOENIX_PROFILE");
     });
   });
 
@@ -295,7 +292,6 @@ describe("env", () => {
         PHOENIX_COLLECTOR_ENDPOINT: undefined,
         PHOENIX_API_KEY: undefined,
         PHOENIX_LOG_LEVEL: undefined,
-        PHOENIX_PROFILE: undefined,
       });
     });
 
@@ -345,8 +341,7 @@ describe("env", () => {
       expect(keys).toContain(ENV_PHOENIX_COLLECTOR_ENDPOINT);
       expect(keys).toContain(ENV_PHOENIX_API_KEY);
       expect(keys).toContain(ENV_PHOENIX_LOG_LEVEL);
-      expect(keys).toContain(ENV_PHOENIX_PROFILE);
-      expect(keys).toHaveLength(8);
+      expect(keys).toHaveLength(7);
     });
   });
 

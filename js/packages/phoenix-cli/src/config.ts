@@ -2,12 +2,13 @@ import {
   ENV_PHOENIX_API_KEY,
   ENV_PHOENIX_CLIENT_HEADERS,
   ENV_PHOENIX_HOST,
-  ENV_PHOENIX_PROFILE,
   getHeadersFromEnvironment,
   getStrFromEnvironment,
 } from "@arizeai/phoenix-config";
 
 import { getActiveProfile, loadProfiles } from "./profiles";
+
+export const ENV_PHOENIX_PROFILE = "PHOENIX_PROFILE";
 
 /**
  * Default Phoenix endpoint used when PHOENIX_HOST is not set.

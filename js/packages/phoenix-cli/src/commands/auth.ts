@@ -1,12 +1,13 @@
 import type { componentsV1 } from "@arizeai/phoenix-client";
-import {
-  ENV_PHOENIX_PROFILE,
-  getStrFromEnvironment,
-} from "@arizeai/phoenix-config";
+import { getStrFromEnvironment } from "@arizeai/phoenix-config";
 import { Command } from "commander";
 
 import { createPhoenixClient } from "../client";
-import { type PhoenixConfig, resolveConfig } from "../config";
+import {
+  ENV_PHOENIX_PROFILE,
+  type PhoenixConfig,
+  resolveConfig,
+} from "../config";
 import { ExitCode } from "../exitCodes";
 import { writeError, writeOutput, writeProgress } from "../io";
 import {

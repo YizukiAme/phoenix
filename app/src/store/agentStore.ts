@@ -3,6 +3,11 @@ import type { StateCreator } from "zustand";
 import { create } from "zustand";
 import { devtools, persist } from "zustand/middleware";
 
+import {
+  createDefaultAgentCapabilities,
+  type AgentCapabilities,
+  type AgentCapabilityKey,
+} from "@phoenix/agent/extensions/capabilities";
 import type { PendingElicitation } from "@phoenix/agent/tools/elicit";
 
 import type { ModelConfig } from "./playground/types";
@@ -24,16 +29,6 @@ export type AgentPosition = "detached" | "pinned";
  * has claimed the location).
  */
 export type AgentPanelLocation = "docked" | "trace";
-
-export interface AgentDebugSettings {
-  retainInactiveBashSessions: boolean;
-  dangerouslyEnableMutations: boolean;
-}
-
-const DEFAULT_AGENT_DEBUG_SETTINGS: AgentDebugSettings = {
-  retainInactiveBashSessions: false,
-  dangerouslyEnableMutations: false,
-};
 
 /**
  * An agent conversation session containing messages, context references,
@@ -84,8 +79,8 @@ export interface AgentProps {
   sessionMap: Record<string, AgentSession>;
   /** Default model configuration applied to newly created sessions. */
   defaultModelConfig: ModelConfig;
-  /** Debug-only runtime flags for temporary agent behavior overrides. */
-  debug: AgentDebugSettings;
+  /** Typed runtime capabilities that influence tool and session behavior. */
+  capabilities: AgentCapabilities;
 }
 
 /**
@@ -110,7 +105,10 @@ export interface AgentState extends AgentProps {
   setSessionMessages: (sessionId: string, messages: UIMessage[]) => void;
   setDefaultModelConfig: (config: ModelConfig) => void;
   clearAllSessions: () => void;
-  setDebug: (patch: Partial<AgentDebugSettings>) => void;
+  setCapability: (params: {
+    key: AgentCapabilityKey;
+    enabled: boolean;
+  }) => void;
 
   // -- Elicitation (ephemeral, not persisted) --
 
@@ -149,7 +147,7 @@ export const createAgentStore = (initialProps?: Partial<AgentProps>) => {
     activeSessionId: null,
     sessionMap: {},
     defaultModelConfig: { ...DEFAULT_MODEL_CONFIG },
-    debug: { ...DEFAULT_AGENT_DEBUG_SETTINGS },
+    capabilities: createDefaultAgentCapabilities(),
     setIsOpen: (isOpen) => {
       set({ isOpen }, false, { type: "setIsOpen" });
     },
@@ -329,13 +327,13 @@ export const createAgentStore = (initialProps?: Partial<AgentProps>) => {
         { type: "clearAllSessions" }
       );
     },
-    setDebug: (patch) => {
+    setCapability: ({ key, enabled }) => {
       set(
         (state) => ({
-          debug: { ...state.debug, ...patch },
+          capabilities: { ...state.capabilities, [key]: enabled },
         }),
         false,
-        { type: "setDebug" }
+        { type: "setCapability" }
       );
     },
 
@@ -377,24 +375,48 @@ export const createAgentStore = (initialProps?: Partial<AgentProps>) => {
   return create<AgentState>()(
     persist(devtools(agentStore, { name: "agentStore" }), {
       name: "arize-phoenix-agent",
-      version: 1,
+      version: 2,
       migrate: (persisted, version) => {
-        if (version === 0) {
-          // Legacy sessions may not have `createdAt`. Backfill with 0 so the
-          // UI can distinguish them from sessions created after this migration.
-          const state = persisted as AgentProps;
-          const migratedSessionMap: Record<string, AgentSession> = {};
-          for (const [sessionId, session] of Object.entries(
-            state.sessionMap ?? {}
-          )) {
-            migratedSessionMap[sessionId] = {
-              ...session,
-              createdAt: (session as AgentSession).createdAt ?? 0,
-            };
-          }
-          return { ...state, sessionMap: migratedSessionMap };
+        const state = persisted as Partial<AgentProps> & {
+          capabilities?: Partial<AgentCapabilities>;
+          debug?: {
+            retainInactiveBashSessions?: boolean;
+            dangerouslyEnableMutations?: boolean;
+          };
+        };
+        const migratedSessionMap: Record<string, AgentSession> = {};
+
+        for (const [sessionId, session] of Object.entries(
+          state.sessionMap ?? {}
+        )) {
+          migratedSessionMap[sessionId] = {
+            ...session,
+            createdAt: (session as AgentSession).createdAt ?? 0,
+          };
         }
-        return persisted as AgentState;
+
+        const migratedCapabilities = {
+          ...createDefaultAgentCapabilities(),
+          ...(state.capabilities ?? {}),
+          ...(version <= 1
+            ? {
+                "bash.retainInactiveSessions":
+                  state.debug?.retainInactiveBashSessions ??
+                  state.capabilities?.["bash.retainInactiveSessions"] ??
+                  false,
+                "graphql.mutations":
+                  state.debug?.dangerouslyEnableMutations ??
+                  state.capabilities?.["graphql.mutations"] ??
+                  false,
+              }
+            : {}),
+        };
+
+        return {
+          ...state,
+          sessionMap: migratedSessionMap,
+          capabilities: migratedCapabilities,
+        } as AgentState;
       },
       partialize: (state) => ({
         isOpen: state.isOpen,
@@ -403,7 +425,7 @@ export const createAgentStore = (initialProps?: Partial<AgentProps>) => {
         activeSessionId: state.activeSessionId,
         sessionMap: state.sessionMap,
         defaultModelConfig: state.defaultModelConfig,
-        debug: state.debug,
+        capabilities: state.capabilities,
       }),
     })
   );

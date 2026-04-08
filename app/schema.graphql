@@ -504,6 +504,15 @@ type CodeEvaluatorMutationPayload {
   query: Query!
 }
 
+type ConfigFieldSpecType {
+  key: String!
+  displayName: String!
+  fieldType: String!
+  required: Boolean!
+  description: String!
+  choices: [String!]
+}
+
 union ConnectionConfig = OpenAIConnectionConfig | AzureOpenAIConnectionConfig | AnthropicConnectionConfig | AWSBedrockConnectionConfig | GoogleGenAIConnectionConfig
 
 input ConnectionConfigInput {
@@ -514,15 +523,6 @@ input ConnectionConfigInput {
   openaiApiType: OpenAIApiType = null
   organization: String = null
   project: String = null
-}
-
-type ConfigFieldSpecType {
-  key: String!
-  displayName: String!
-  fieldType: String!
-  required: Boolean!
-  description: String!
-  choices: [String!]
 }
 
 union ContentPart = TextContentPart | ToolCallContentPart | ToolResultContentPart

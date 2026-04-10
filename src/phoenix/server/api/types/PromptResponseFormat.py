@@ -25,7 +25,7 @@ class PromptResponseFormatJSONSchemaDefinition:
         return cls(
             name=d.name,
             description=d.description if d.description is not UNDEFINED else None,
-            schema=d.schema_ if d.schema_ is not UNDEFINED else None,
+            schema=JSON(d.schema_) if d.schema_ is not UNDEFINED else None,
             strict=d.strict if isinstance(d.strict, bool) else None,
         )
 

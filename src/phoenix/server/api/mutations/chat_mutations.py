@@ -1,5 +1,5 @@
 import logging
-from typing import Optional
+from typing import Any, Optional, cast
 
 import strawberry
 from pydantic import ValidationError
@@ -121,7 +121,7 @@ class ChatCompletionMutationMixin:
                 builtin_evaluator = builtin_evaluator_cls()
 
                 eval_results = await builtin_evaluator.evaluate(
-                    context=context,
+                    context=cast(dict[str, Any], context),
                     input_mapping=input_mapping.to_orm(),
                     name=builtin_evaluator.name,
                     output_configs=builtin_evaluator.output_configs,
@@ -177,7 +177,7 @@ class ChatCompletionMutationMixin:
                     raise BadRequest(str(error))
 
                 eval_results = await evaluator.evaluate(
-                    context=context,
+                    context=cast(dict[str, Any], context),
                     input_mapping=input_mapping.to_orm(),
                     name=evaluator.name,
                     output_configs=categorical_configs,

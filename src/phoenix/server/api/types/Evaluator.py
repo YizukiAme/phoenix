@@ -143,7 +143,7 @@ class CodeEvaluator(Evaluator, Node):
             val = await info.context.data_loaders.code_evaluator_fields.load(
                 (self.id, models.CodeEvaluator.name),
             )
-        return val.root if val else ""
+        return Identifier(val.root if val else "")
 
     @strawberry.field
     async def description(
@@ -169,7 +169,7 @@ class CodeEvaluator(Evaluator, Node):
             val = await info.context.data_loaders.code_evaluator_fields.load(
                 (self.id, models.CodeEvaluator.metadata_),
             )
-        return val
+        return JSON(val)
 
     @strawberry.field
     async def kind(
@@ -247,7 +247,7 @@ class LLMEvaluator(Evaluator, Node):
             val = await info.context.data_loaders.llm_evaluator_fields.load(
                 (self.id, models.LLMEvaluator.name),
             )
-        return val.root if val else ""
+        return Identifier(val.root if val else "")
 
     @strawberry.field
     async def description(
@@ -273,7 +273,7 @@ class LLMEvaluator(Evaluator, Node):
             val = await info.context.data_loaders.llm_evaluator_fields.load(
                 (self.id, models.LLMEvaluator.metadata_),
             )
-        return val
+        return JSON(val)
 
     @strawberry.field
     async def kind(
@@ -471,7 +471,7 @@ class BuiltInEvaluator(Evaluator, Node):
         info: Info[Context, None],
     ) -> Identifier:
         evaluator_class = await self._get_evaluator_class(info)
-        return evaluator_class.name  # type: ignore[attr-defined]
+        return Identifier(evaluator_class.name)  # type: ignore[attr-defined]
 
     @strawberry.field
     async def description(
@@ -487,7 +487,7 @@ class BuiltInEvaluator(Evaluator, Node):
         info: Info[Context, None],
     ) -> JSON:
         evaluator_class = await self._get_evaluator_class(info)
-        return evaluator_class.metadata  # type: ignore[attr-defined]
+        return JSON(evaluator_class.metadata)  # type: ignore[attr-defined]
 
     @strawberry.field
     async def kind(
@@ -518,7 +518,8 @@ class BuiltInEvaluator(Evaluator, Node):
         info: Info[Context, None],
     ) -> Optional[JSON]:
         evaluator_class = await self._get_evaluator_class(info)
-        return evaluator_class().input_schema  # type: ignore[operator]
+        schema: object = evaluator_class().input_schema  # type: ignore[operator]
+        return JSON(schema) if schema is not None else None
 
     @strawberry.field
     async def user(
@@ -627,7 +628,7 @@ class DatasetEvaluator(Node):
         info: Info[Context, None],
     ) -> Identifier:
         record = await self._get_record(info)
-        return record.name.root
+        return Identifier(record.name.root)
 
     @strawberry.field
     async def updated_at(
@@ -747,8 +748,8 @@ class DatasetEvaluator(Node):
         record = await self._get_record(info)
         input_mapping = record.input_mapping
         return EvaluatorInputMapping(
-            literal_mapping=input_mapping.literal_mapping,
-            path_mapping=input_mapping.path_mapping,
+            literal_mapping=JSON(input_mapping.literal_mapping),
+            path_mapping=JSON(input_mapping.path_mapping),
         )
 
     @strawberry.field

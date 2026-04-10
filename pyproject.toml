@@ -33,7 +33,7 @@ dependencies = [
   "starlette>=0.37.0",
   "uvicorn",
   "psutil",
-  "strawberry-graphql==0.287.3",
+  "strawberry-graphql==0.313.0",
   "graphql-core>=3.3.0a0,<3.4",  # incremental execution currently requires the graphql-core 3.3 prerelease line
   "pyarrow",
   "typing-extensions>=4.6",
@@ -143,7 +143,7 @@ dev = [
   "requests",  # this is needed to type-check third-party packages
   "responses",
   "respx>=0.22.0",
-  "strawberry-graphql[opentelemetry]==0.287.3",
+  "strawberry-graphql[opentelemetry]==0.313.0",
   "syrupy",
   "tenacity",
   "tiktoken",
@@ -201,7 +201,7 @@ container = [
   "opentelemetry-instrumentation-sqlalchemy==0.60b1",
   "opentelemetry-instrumentation-grpc==0.60b1",
   "py-grpc-prometheus",
-  "strawberry-graphql[opentelemetry]==0.287.3",
+  "strawberry-graphql[opentelemetry]==0.313.0",
   "uvloop; platform_system != 'Windows'",
   "aioboto3",
 ]

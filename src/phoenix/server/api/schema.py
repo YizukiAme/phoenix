@@ -3,6 +3,7 @@ from typing import Any, Iterable, Iterator, Optional, Union
 
 import strawberry
 from graphql.language import ListValueNode, NameNode, ObjectFieldNode, ObjectValueNode, ValueNode
+from starlette.datastructures import Secret
 from strawberry.extensions import SchemaExtension
 from strawberry.printer import ast_from_value as strawberry_ast_from_value
 from strawberry.schema.config import StrawberryConfig
@@ -15,9 +16,15 @@ from phoenix.server.api.subscriptions import Subscription
 from phoenix.server.api.types.ChatCompletionSubscriptionPayload import (
     ChatCompletionSubscriptionPayload,
 )
+from phoenix.server.api.types.CronExpression import (
+    CronExpression,
+    cron_expression_scalar_definition,
+)
 from phoenix.server.api.types.Evaluator import (
     Evaluator,
 )
+from phoenix.server.api.types.Identifier import Identifier, identifier_scalar_definition
+from phoenix.server.api.types.SecretString import secret_string_scalar_definition
 
 
 def _patch_strawberry_schema_printer() -> None:
@@ -73,7 +80,14 @@ def build_graphql_schema(
         mutation=Mutation,
         extensions=list(chain(extensions or [], [get_mask_errors_extension()])),
         subscription=Subscription,
-        config=StrawberryConfig(enable_experimental_incremental_execution=True),
+        config=StrawberryConfig(
+            enable_experimental_incremental_execution=True,
+            scalar_map={
+                Identifier: identifier_scalar_definition,
+                CronExpression: cron_expression_scalar_definition,
+                Secret: secret_string_scalar_definition,
+            },
+        ),
         types=list(
             chain(
                 _implementing_types(ChatCompletionSubscriptionPayload),

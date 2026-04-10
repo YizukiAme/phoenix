@@ -16,6 +16,7 @@ from openinference.semconv.trace import (
     ToolCallAttributes,
 )
 from opentelemetry.semconv.attributes.url_attributes import URL_FULL, URL_PATH
+from strawberry.scalars import JSON as JSONScalar
 
 from phoenix.db import models
 from phoenix.db.types.annotation_configs import (
@@ -690,8 +691,8 @@ class TestApplyInputMapping:
             "required": ["output"],
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={"output": "$.response"},
-            literal_mapping={},
+            path_mapping=JSONScalar({"output": "$.response"}),
+            literal_mapping=JSONScalar({}),
         )
         context = {"response": "Hello, world!"}
         result = apply_input_mapping(
@@ -708,8 +709,8 @@ class TestApplyInputMapping:
             "required": ["text"],
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={"text": "$.data.nested.value"},
-            literal_mapping={},
+            path_mapping=JSONScalar({"text": "$.data.nested.value"}),
+            literal_mapping=JSONScalar({}),
         )
         context = {"data": {"nested": {"value": "deep content"}}}
         result = apply_input_mapping(
@@ -726,8 +727,8 @@ class TestApplyInputMapping:
             "required": ["key"],
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={"key": "$.from_path"},
-            literal_mapping={"key": "literal_value"},
+            path_mapping=JSONScalar({"key": "$.from_path"}),
+            literal_mapping=JSONScalar({"key": "literal_value"}),
         )
         context = {"from_path": "path_value"}
         result = apply_input_mapping(
@@ -747,8 +748,8 @@ class TestApplyInputMapping:
             "required": ["input", "output"],
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={},
-            literal_mapping={},
+            path_mapping=JSONScalar({}),
+            literal_mapping=JSONScalar({}),
         )
         context = {"input": "user input", "output": "model output"}
         result = apply_input_mapping(
@@ -762,8 +763,8 @@ class TestApplyInputMapping:
         # Invalid JSONPath expressions are now validated at construction time
         with pytest.raises(BadRequest, match=r"Invalid JSONPath expression for key 'key'"):
             EvaluatorInputMappingInput(
-                path_mapping={"key": "[[[invalid jsonpath"},
-                literal_mapping={},
+                path_mapping=JSONScalar({"key": "[[[invalid jsonpath"}),
+                literal_mapping=JSONScalar({}),
             )
 
     def test_raises_when_jsonpath_has_no_matches(self) -> None:
@@ -773,8 +774,8 @@ class TestApplyInputMapping:
             "required": ["key"],
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={"key": "$.nonexistent.path"},
-            literal_mapping={},
+            path_mapping=JSONScalar({"key": "$.nonexistent.path"}),
+            literal_mapping=JSONScalar({}),
         )
         context = {"other": "value", "key": "fallback"}
         with pytest.raises(
@@ -795,8 +796,8 @@ class TestApplyInputMapping:
             "required": ["a", "b"],
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={},
-            literal_mapping={},
+            path_mapping=JSONScalar({}),
+            literal_mapping=JSONScalar({}),
         )
         context = {"a": "value_a", "b": "value_b", "c": "value_c"}
         result = apply_input_mapping(
@@ -818,8 +819,8 @@ class TestApplyInputMapping:
             "required": ["from_path", "from_literal", "from_fallback"],
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={"from_path": "$.extracted"},
-            literal_mapping={"from_literal": "hardcoded"},
+            path_mapping=JSONScalar({"from_path": "$.extracted"}),
+            literal_mapping=JSONScalar({"from_literal": "hardcoded"}),
         )
         context = {"extracted": "path_result", "from_fallback": "context_value"}
         result = apply_input_mapping(
@@ -840,8 +841,8 @@ class TestApplyInputMapping:
             "required": ["item"],
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={"item": "$.items[*]"},
-            literal_mapping={},
+            path_mapping=JSONScalar({"item": "$.items[*]"}),
+            literal_mapping=JSONScalar({}),
         )
         context = {"items": ["first", "second", "third"]}
         result = apply_input_mapping(
@@ -863,8 +864,8 @@ class TestApplyInputMapping:
             "required": ["list"],
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={"list": "$.data"},
-            literal_mapping={},
+            path_mapping=JSONScalar({"list": "$.data"}),
+            literal_mapping=JSONScalar({}),
         )
         context = {"data": [1, 2, 3]}
         result = apply_input_mapping(
@@ -889,8 +890,8 @@ class TestApplyInputMapping:
             "required": ["obj"],
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={"obj": "$.nested"},
-            literal_mapping={},
+            path_mapping=JSONScalar({"obj": "$.nested"}),
+            literal_mapping=JSONScalar({}),
         )
         context = {"nested": {"a": 1, "b": 2}}
         result = apply_input_mapping(
@@ -923,8 +924,8 @@ class TestApplyInputMapping:
         }
         # Extract content from first output message
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={"content": "$.output[0].message.content"},
-            literal_mapping={},
+            path_mapping=JSONScalar({"content": "$.output[0].message.content"}),
+            literal_mapping=JSONScalar({}),
         )
         result = apply_input_mapping(
             input_schema=input_schema,
@@ -949,8 +950,8 @@ class TestApplyInputMapping:
         }
         # Extract all message contents using wildcard
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={"messages": "$.input[*].message.content"},
-            literal_mapping={},
+            path_mapping=JSONScalar({"messages": "$.input[*].message.content"}),
+            literal_mapping=JSONScalar({}),
         )
         result = apply_input_mapping(
             input_schema=input_schema,
@@ -981,12 +982,14 @@ class TestApplyInputMapping:
             "output": {"messages": [{"role": "assistant", "content": "Paris"}]},
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={
-                "question": "$.input.question",
-                "expected_answer": "$.expected.answer",
-                "actual_answer": "$.output.messages[0].content",
-            },
-            literal_mapping={},
+            path_mapping=JSONScalar(
+                {
+                    "question": "$.input.question",
+                    "expected_answer": "$.expected.answer",
+                    "actual_answer": "$.output.messages[0].content",
+                }
+            ),
+            literal_mapping=JSONScalar({}),
         )
         result = apply_input_mapping(
             input_schema=input_schema,
@@ -1010,8 +1013,8 @@ class TestApplyInputMapping:
             "output": json.dumps([{"message": {"role": "assistant", "content": "4"}}]),
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={"content": "$.output[0].message.content"},
-            literal_mapping={},
+            path_mapping=JSONScalar({"content": "$.output[0].message.content"}),
+            literal_mapping=JSONScalar({}),
         )
         with pytest.raises(
             ValueError,
@@ -1051,10 +1054,10 @@ class TestApplyInputMapping:
             ],
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={
-                "function_name": "$.output[0].message.tool_calls[0].tool_call.function.name"
-            },
-            literal_mapping={},
+            path_mapping=JSONScalar(
+                {"function_name": "$.output[0].message.tool_calls[0].tool_call.function.name"}
+            ),
+            literal_mapping=JSONScalar({}),
         )
         result = apply_input_mapping(
             input_schema=input_schema,
@@ -1373,8 +1376,8 @@ class TestBuiltInEvaluatorsWithLLMContextStructures:
             ],
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={"text": "$.output[0].message.content"},
-            literal_mapping={"words": "France,capital"},
+            path_mapping=JSONScalar({"text": "$.output[0].message.content"}),
+            literal_mapping=JSONScalar({"words": "France,capital"}),
         )
         result = (
             await evaluator.evaluate(
@@ -1404,8 +1407,8 @@ class TestBuiltInEvaluatorsWithLLMContextStructures:
             },
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={"text": "$.output.messages[0].content"},
-            literal_mapping={"words": "Paris"},
+            path_mapping=JSONScalar({"text": "$.output.messages[0].content"}),
+            literal_mapping=JSONScalar({"words": "Paris"}),
         )
         result = (
             await evaluator.evaluate(
@@ -1429,11 +1432,13 @@ class TestBuiltInEvaluatorsWithLLMContextStructures:
             "output": {"response": {"text": "Paris"}},
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={
-                "expected": "$.expected.answer",
-                "actual": "$.output.response.text",
-            },
-            literal_mapping={},
+            path_mapping=JSONScalar(
+                {
+                    "expected": "$.expected.answer",
+                    "actual": "$.output.response.text",
+                }
+            ),
+            literal_mapping=JSONScalar({}),
         )
         result = (
             await evaluator.evaluate(
@@ -1459,11 +1464,13 @@ class TestBuiltInEvaluatorsWithLLMContextStructures:
             "output": {"response": {"text": "London"}},
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={
-                "expected": "$.expected.answer",
-                "actual": "$.output.response.text",
-            },
-            literal_mapping={},
+            path_mapping=JSONScalar(
+                {
+                    "expected": "$.expected.answer",
+                    "actual": "$.output.response.text",
+                }
+            ),
+            literal_mapping=JSONScalar({}),
         )
         result = (
             await evaluator.evaluate(
@@ -1498,11 +1505,13 @@ class TestBuiltInEvaluatorsWithLLMContextStructures:
             "actual_json": json.dumps({"items": [1, 2, 4]}),
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={
-                "expected": "$.expected_json",
-                "actual": "$.actual_json",
-            },
-            literal_mapping={},
+            path_mapping=JSONScalar(
+                {
+                    "expected": "$.expected_json",
+                    "actual": "$.actual_json",
+                }
+            ),
+            literal_mapping=JSONScalar({}),
         )
         result = (
             await evaluator.evaluate(
@@ -1528,8 +1537,8 @@ class TestBuiltInEvaluatorsWithLLMContextStructures:
             "text": "Hello, World! How are you?",
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={},
-            literal_mapping={},
+            path_mapping=JSONScalar({}),
+            literal_mapping=JSONScalar({}),
         )
         result = (
             await evaluator.evaluate(
@@ -1553,11 +1562,13 @@ class TestBuiltInEvaluatorsWithLLMContextStructures:
             "output": [{"message": {"content": "Hallo"}}],
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={
-                "expected": "$.expected[0].message.content",
-                "actual": "$.output[0].message.content",
-            },
-            literal_mapping={},
+            path_mapping=JSONScalar(
+                {
+                    "expected": "$.expected[0].message.content",
+                    "actual": "$.output[0].message.content",
+                }
+            ),
+            literal_mapping=JSONScalar({}),
         )
         result = (
             await evaluator.evaluate(
@@ -1585,8 +1596,8 @@ class TestBuiltInEvaluatorsWithLLMContextStructures:
             }
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={"text": "$.output.response.content"},
-            literal_mapping={"pattern": r"\d+"},
+            path_mapping=JSONScalar({"text": "$.output.response.content"}),
+            literal_mapping=JSONScalar({"pattern": r"\d+"}),
         )
         result = (
             await evaluator.evaluate(
@@ -1615,8 +1626,8 @@ class TestBuiltInEvaluatorsWithLLMContextStructures:
         }
         # When extracting all message contents, the result is stringified by cast_template_variable_types
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={"text": "$.output[*].message.content"},
-            literal_mapping={"words": "keyword"},
+            path_mapping=JSONScalar({"text": "$.output[*].message.content"}),
+            literal_mapping=JSONScalar({"words": "keyword"}),
         )
         result = (
             await evaluator.evaluate(
@@ -1641,8 +1652,8 @@ class TestBuiltInEvaluatorsWithLLMContextStructures:
         }
         # Extracting the whole nested object, which will be stringified
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={"text": "$.output.nested"},
-            literal_mapping={"words": "target"},
+            path_mapping=JSONScalar({"text": "$.output.nested"}),
+            literal_mapping=JSONScalar({"words": "target"}),
         )
         result = (
             await evaluator.evaluate(
@@ -1664,7 +1675,7 @@ class TestBuiltInEvaluatorsWithLLMContextStructures:
             await evaluator.evaluate(
                 context={"words": "cumin,", "text": "no spices here"},
                 input_mapping=EvaluatorInputMappingInput(
-                    path_mapping={}, literal_mapping={}
+                    path_mapping=JSONScalar({}), literal_mapping=JSONScalar({})
                 ).to_orm(),
                 name="contains",
                 output_configs=[evaluator.output_configs[0]],
@@ -1682,7 +1693,7 @@ class TestBuiltInEvaluatorsWithLLMContextStructures:
             await evaluator.evaluate(
                 context={"words": "cumin,paprika", "text": "The recipe uses cumin and paprika"},
                 input_mapping=EvaluatorInputMappingInput(
-                    path_mapping={}, literal_mapping={}
+                    path_mapping=JSONScalar({}), literal_mapping=JSONScalar({})
                 ).to_orm(),
                 name="contains",
                 output_configs=[evaluator.output_configs[0]],
@@ -1703,7 +1714,7 @@ class TestBuiltInEvaluatorsWithLLMContextStructures:
             await evaluator.evaluate(
                 context={"words": ",", "text": "any text", "require_all": True},
                 input_mapping=EvaluatorInputMappingInput(
-                    path_mapping={}, literal_mapping={}
+                    path_mapping=JSONScalar({}), literal_mapping=JSONScalar({})
                 ).to_orm(),
                 name="contains",
                 output_configs=[evaluator.output_configs[0]],
@@ -1729,12 +1740,14 @@ class TestJSONDistanceParseStringsToggle:
         output_config = evaluator.output_configs[0]
         context: dict[str, Any] = {}
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={},
-            literal_mapping={
-                "expected": json.dumps({"a": 1, "b": [2, 3]}),
-                "actual": json.dumps({"a": 1, "b": [2, 4]}),
-                "parse_strings": True,
-            },
+            path_mapping=JSONScalar({}),
+            literal_mapping=JSONScalar(
+                {
+                    "expected": json.dumps({"a": 1, "b": [2, 3]}),
+                    "actual": json.dumps({"a": 1, "b": [2, 4]}),
+                    "parse_strings": True,
+                }
+            ),
         )
         result = (
             await evaluator.evaluate(
@@ -1760,13 +1773,17 @@ class TestJSONDistanceParseStringsToggle:
             "actual_obj": {"items": [1, 2, 3], "name": "changed"},
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={
-                "expected": "$.expected_obj",
-                "actual": "$.actual_obj",
-            },
-            literal_mapping={
-                "parse_strings": False,
-            },
+            path_mapping=JSONScalar(
+                {
+                    "expected": "$.expected_obj",
+                    "actual": "$.actual_obj",
+                }
+            ),
+            literal_mapping=JSONScalar(
+                {
+                    "parse_strings": False,
+                }
+            ),
         )
         result = (
             await evaluator.evaluate(
@@ -1791,13 +1808,17 @@ class TestJSONDistanceParseStringsToggle:
             "actual_list": [1, 2, 3],
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={
-                "expected": "$.expected_list",
-                "actual": "$.actual_list",
-            },
-            literal_mapping={
-                "parse_strings": False,
-            },
+            path_mapping=JSONScalar(
+                {
+                    "expected": "$.expected_list",
+                    "actual": "$.actual_list",
+                }
+            ),
+            literal_mapping=JSONScalar(
+                {
+                    "parse_strings": False,
+                }
+            ),
         )
         result = (
             await evaluator.evaluate(
@@ -1819,12 +1840,14 @@ class TestJSONDistanceParseStringsToggle:
         output_config = evaluator.output_configs[0]
         context: dict[str, Any] = {}
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={},
-            literal_mapping={
-                "expected": "hello world",
-                "actual": "hello world",
-                "parse_strings": False,
-            },
+            path_mapping=JSONScalar({}),
+            literal_mapping=JSONScalar(
+                {
+                    "expected": "hello world",
+                    "actual": "hello world",
+                    "parse_strings": False,
+                }
+            ),
         )
         result = (
             await evaluator.evaluate(
@@ -1847,11 +1870,13 @@ class TestJSONDistanceParseStringsToggle:
         context: dict[str, Any] = {}
         # No parse_strings in literal_mapping — should default to true
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={},
-            literal_mapping={
-                "expected": json.dumps({"key": "value"}),
-                "actual": json.dumps({"key": "value"}),
-            },
+            path_mapping=JSONScalar({}),
+            literal_mapping=JSONScalar(
+                {
+                    "expected": json.dumps({"key": "value"}),
+                    "actual": json.dumps({"key": "value"}),
+                }
+            ),
         )
         result = (
             await evaluator.evaluate(
@@ -1873,12 +1898,14 @@ class TestJSONDistanceParseStringsToggle:
         output_config = evaluator.output_configs[0]
         context: dict[str, Any] = {}
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={},
-            literal_mapping={
-                "expected": json.dumps({"a": 1}),
-                "actual": json.dumps({"a": 1}),
-                "parse_strings": True,
-            },
+            path_mapping=JSONScalar({}),
+            literal_mapping=JSONScalar(
+                {
+                    "expected": json.dumps({"a": 1}),
+                    "actual": json.dumps({"a": 1}),
+                    "parse_strings": True,
+                }
+            ),
         )
         result = (
             await evaluator.evaluate(
@@ -1902,13 +1929,17 @@ class TestJSONDistanceParseStringsToggle:
             "actual_obj": {"a": {"b": 99, "c": 2}, "d": 100},
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={
-                "expected": "$.expected_obj",
-                "actual": "$.actual_obj",
-            },
-            literal_mapping={
-                "parse_strings": False,
-            },
+            path_mapping=JSONScalar(
+                {
+                    "expected": "$.expected_obj",
+                    "actual": "$.actual_obj",
+                }
+            ),
+            literal_mapping=JSONScalar(
+                {
+                    "parse_strings": False,
+                }
+            ),
         )
         result = (
             await evaluator.evaluate(
@@ -1935,13 +1966,17 @@ class TestJSONDistanceParseStringsToggle:
             "actual_obj": actual_dict,
         }
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={
-                "expected": "$.expected_obj",
-                "actual": "$.actual_obj",
-            },
-            literal_mapping={
-                "parse_strings": False,
-            },
+            path_mapping=JSONScalar(
+                {
+                    "expected": "$.expected_obj",
+                    "actual": "$.actual_obj",
+                }
+            ),
+            literal_mapping=JSONScalar(
+                {
+                    "parse_strings": False,
+                }
+            ),
         )
         result = (
             await evaluator.evaluate(
@@ -1993,7 +2028,9 @@ class TestBuiltInEvaluatorOutputConfigUsage:
         evaluator = ContainsEvaluator()
         output_config = evaluator.output_configs[0]
         context = {"words": "hello", "text": "hello world"}
-        input_mapping = EvaluatorInputMappingInput(path_mapping={}, literal_mapping={})
+        input_mapping = EvaluatorInputMappingInput(
+            path_mapping=JSONScalar({}), literal_mapping=JSONScalar({})
+        )
         result = (
             await evaluator.evaluate(
                 context=context,
@@ -2012,7 +2049,9 @@ class TestBuiltInEvaluatorOutputConfigUsage:
         evaluator = ContainsEvaluator()
         output_config = evaluator.output_configs[0]
         context = {"words": "hello", "text": "hello world"}
-        input_mapping = EvaluatorInputMappingInput(path_mapping={}, literal_mapping={})
+        input_mapping = EvaluatorInputMappingInput(
+            path_mapping=JSONScalar({}), literal_mapping=JSONScalar({})
+        )
         result = (
             await evaluator.evaluate(
                 context=context,
@@ -2031,7 +2070,9 @@ class TestBuiltInEvaluatorOutputConfigUsage:
         evaluator = ContainsEvaluator()
         output_config = evaluator.output_configs[0]
         context = {"words": "hello", "text": "goodbye world"}
-        input_mapping = EvaluatorInputMappingInput(path_mapping={}, literal_mapping={})
+        input_mapping = EvaluatorInputMappingInput(
+            path_mapping=JSONScalar({}), literal_mapping=JSONScalar({})
+        )
         result = (
             await evaluator.evaluate(
                 context=context,
@@ -2059,7 +2100,9 @@ class TestBuiltInEvaluatorOutputConfigUsage:
             ],
         )
         context = {"expected": "Paris", "actual": "Paris"}
-        input_mapping = EvaluatorInputMappingInput(path_mapping={}, literal_mapping={})
+        input_mapping = EvaluatorInputMappingInput(
+            path_mapping=JSONScalar({}), literal_mapping=JSONScalar({})
+        )
         result = (
             await evaluator.evaluate(
                 context=context,
@@ -2088,7 +2131,9 @@ class TestBuiltInEvaluatorOutputConfigUsage:
             ],
         )
         context = {"pattern": r"\d+", "text": "The answer is 42"}
-        input_mapping = EvaluatorInputMappingInput(path_mapping={}, literal_mapping={})
+        input_mapping = EvaluatorInputMappingInput(
+            path_mapping=JSONScalar({}), literal_mapping=JSONScalar({})
+        )
         result = (
             await evaluator.evaluate(
                 context=context,
@@ -2115,7 +2160,9 @@ class TestBuiltInEvaluatorOutputConfigUsage:
                 CategoricalAnnotationValue(label="Fail", score=-50.0),
             ],
         )
-        input_mapping = EvaluatorInputMappingInput(path_mapping={}, literal_mapping={})
+        input_mapping = EvaluatorInputMappingInput(
+            path_mapping=JSONScalar({}), literal_mapping=JSONScalar({})
+        )
 
         result_match = (
             await evaluator.evaluate(
@@ -2146,7 +2193,9 @@ class TestBuiltInEvaluatorOutputConfigUsage:
         evaluator = LevenshteinDistanceEvaluator()
         output_config = evaluator.output_configs[0]
         context = {"expected": "hello", "actual": "hallo"}
-        input_mapping = EvaluatorInputMappingInput(path_mapping={}, literal_mapping={})
+        input_mapping = EvaluatorInputMappingInput(
+            path_mapping=JSONScalar({}), literal_mapping=JSONScalar({})
+        )
         result = (
             await evaluator.evaluate(
                 context=context,
@@ -2171,7 +2220,9 @@ class TestBuiltInEvaluatorOutputConfigUsage:
             "expected": json.dumps({"a": 1}),
             "actual": json.dumps({"a": 1}),
         }
-        input_mapping = EvaluatorInputMappingInput(path_mapping={}, literal_mapping={})
+        input_mapping = EvaluatorInputMappingInput(
+            path_mapping=JSONScalar({}), literal_mapping=JSONScalar({})
+        )
         result = (
             await evaluator.evaluate(
                 context=context,
@@ -2346,8 +2397,8 @@ class TestLLMEvaluator:
     @pytest.fixture
     def input_mapping(self) -> EvaluatorInputMappingInput:
         return EvaluatorInputMappingInput(
-            path_mapping={},
-            literal_mapping={},
+            path_mapping=JSONScalar({}),
+            literal_mapping=JSONScalar({}),
         )
 
     @pytest.fixture
@@ -2837,8 +2888,10 @@ class TestLLMEvaluator:
         # Invalid JSONPath expressions are now validated at construction time
         with pytest.raises(BadRequest) as exc_info:
             EvaluatorInputMappingInput(
-                path_mapping={"output": "[[[invalid jsonpath"},  # invalid JSONPath syntax
-                literal_mapping={},
+                path_mapping=JSONScalar(
+                    {"output": "[[[invalid jsonpath"}
+                ),  # invalid JSONPath syntax
+                literal_mapping=JSONScalar({}),
             )
         assert "Invalid JSONPath expression for key 'output'" in str(exc_info.value)
 
@@ -2852,8 +2905,8 @@ class TestLLMEvaluator:
     ) -> None:
         # Valid JSONPath syntax but path doesn't exist in context
         input_mapping = EvaluatorInputMappingInput(
-            path_mapping={"output": "nonexistent.path"},
-            literal_mapping={},
+            path_mapping=JSONScalar({"output": "nonexistent.path"}),
+            literal_mapping=JSONScalar({}),
         )
         evaluation_result = (
             await llm_evaluator.evaluate(
@@ -3544,28 +3597,36 @@ class TestGetEvaluators:
                 dataset_id=dataset.id,
                 evaluator_id=contains_id,
                 name=Identifier("contains-eval"),
-                input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+                input_mapping=InputMapping(
+                    literal_mapping=JSONScalar({}), path_mapping=JSONScalar({})
+                ),
                 project=models.Project(name="contains-project", description=""),
             )
             de_llm = models.DatasetEvaluators(
                 dataset_id=dataset.id,
                 evaluator_id=correctness_llm_evaluator.id,
                 name=Identifier("llm-eval"),
-                input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+                input_mapping=InputMapping(
+                    literal_mapping=JSONScalar({}), path_mapping=JSONScalar({})
+                ),
                 project=models.Project(name="llm-project", description=""),
             )
             de_exact_match = models.DatasetEvaluators(
                 dataset_id=dataset.id,
                 evaluator_id=exact_match_id,
                 name=Identifier("exact-match-eval"),
-                input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+                input_mapping=InputMapping(
+                    literal_mapping=JSONScalar({}), path_mapping=JSONScalar({})
+                ),
                 project=models.Project(name="exact-match-project", description=""),
             )
             de_regex = models.DatasetEvaluators(
                 dataset_id=dataset.id,
                 evaluator_id=regex_id,
                 name=Identifier("regex-eval"),
-                input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+                input_mapping=InputMapping(
+                    literal_mapping=JSONScalar({}), path_mapping=JSONScalar({})
+                ),
                 project=models.Project(name="regex-project", description=""),
             )
             session.add_all([de_contains, de_llm, de_exact_match, de_regex])
@@ -3655,21 +3716,27 @@ class TestGetEvaluators:
                 dataset_id=dataset.id,
                 evaluator_id=levenshtein_id,
                 name=Identifier("levenshtein-eval"),
-                input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+                input_mapping=InputMapping(
+                    literal_mapping=JSONScalar({}), path_mapping=JSONScalar({})
+                ),
                 project=models.Project(name="levenshtein-project", description=""),
             )
             de_json_distance = models.DatasetEvaluators(
                 dataset_id=dataset.id,
                 evaluator_id=json_distance_id,
                 name=Identifier("json-distance-eval"),
-                input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+                input_mapping=InputMapping(
+                    literal_mapping=JSONScalar({}), path_mapping=JSONScalar({})
+                ),
                 project=models.Project(name="json-distance-project", description=""),
             )
             de_contains = models.DatasetEvaluators(
                 dataset_id=dataset.id,
                 evaluator_id=contains_id,
                 name=Identifier("contains-eval"),
-                input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+                input_mapping=InputMapping(
+                    literal_mapping=JSONScalar({}), path_mapping=JSONScalar({})
+                ),
                 project=models.Project(name="contains-project", description=""),
             )
             session.add_all([de_levenshtein, de_json_distance, de_contains])

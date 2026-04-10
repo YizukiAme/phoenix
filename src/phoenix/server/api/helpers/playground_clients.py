@@ -53,7 +53,6 @@ from opentelemetry.trace import NoOpTracer, Status, StatusCode, Tracer
 from opentelemetry.trace import Span as OTelSpan
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
-from strawberry.scalars import JSON as JSONScalarType
 from typing_extensions import TypeAlias, assert_never, override
 
 from phoenix.config import getenv
@@ -106,7 +105,12 @@ from phoenix.utilities.json import jsonify
 if TYPE_CHECKING:
     from anthropic import AsyncAnthropic
     from anthropic.lib.streaming import AsyncMessageStreamManager
-    from anthropic.types import MessageParam, TextBlockParam, ToolResultBlockParam
+    from anthropic.types import (
+        MessageParam,
+        TextBlockParam,
+        ToolResultBlockParam,
+        ToolUseBlockParam,
+    )
     from anthropic.types.message_create_params import MessageCreateParamsBase
     from anthropic.types.usage import Usage
     from google.genai.client import AsyncClient as GoogleAsyncClient
@@ -2720,14 +2724,26 @@ class AnthropicStreamingClient(PlaygroundStreamingClient["AsyncAnthropic"]):
         return anthropic_messages, system_prompt
 
     def _anthropic_message_content(
-        self, content: str, tool_calls: Optional[Sequence[JSONScalarType]]
-    ) -> Union[str, list[Union["ToolResultBlockParam", "TextBlockParam"]]]:
+        self, content: str, tool_calls: Optional[Sequence[PlaygroundToolCall]]
+    ) -> Union[str, list[Union["ToolUseBlockParam", "ToolResultBlockParam", "TextBlockParam"]]]:
+        from anthropic.types import TextBlockParam, ToolUseBlockParam
+
         if tool_calls:
             # Anthropic combines tool calls and the reasoning text into a single message object
-            tool_use_content: list[Union["ToolResultBlockParam", "TextBlockParam"]] = []
+            tool_use_content: list[
+                Union[ToolUseBlockParam, ToolResultBlockParam, TextBlockParam]
+            ] = []
             if content:
-                tool_use_content.append({"type": "text", "text": content})
-            tool_use_content.extend(tool_calls)
+                tool_use_content.append(TextBlockParam(type="text", text=content))
+            tool_use_content.extend(
+                ToolUseBlockParam(
+                    type="tool_use",
+                    id=tc.get("id", ""),
+                    name=tc.get("function", {}).get("name", ""),
+                    input=tc.get("function", {}).get("arguments", {}),
+                )
+                for tc in tool_calls
+            )
             return tool_use_content
 
         return content
